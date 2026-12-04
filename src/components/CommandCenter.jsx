@@ -101,13 +101,14 @@ export function CommandCenter({
     return mins < 1 ? '' : `↻ ${mins}m`;
   };
   const withAge = (age, desc) => age ? `${age} · ${desc}` : desc;
+  // No miners configured is a setting, not an outage: once /api/miners has
+  // answered with an empty list, count it as data so the row reads fine.
+  const noMinersConfigured = minerCount === 0 && !!bitaxe.lastOk;
   const sys = [
     {
       k: 'miners',
-      // No miners configured is a setting, not an outage: once /api/miners has
-      // answered with an empty list, count it as data so the row reads fine.
-      state: sourceFreshness({ hasData: onlineCount > 0 || (minerCount === 0 && !!bitaxe.lastOk), err: bitaxe.err, lastOk: bitaxe.lastOk, interval: bitaxe.interval }, freshNow),
-      d: withAge(sysAgeOf(bitaxe.lastOk), bitaxe.loading ? 'connecting' : `${onlineCount}/${minerCount} online`),
+      state: sourceFreshness({ hasData: onlineCount > 0 || noMinersConfigured, err: bitaxe.err, lastOk: bitaxe.lastOk, interval: bitaxe.interval }, freshNow),
+      d: withAge(sysAgeOf(bitaxe.lastOk), bitaxe.loading ? 'connecting' : noMinersConfigured ? 'none configured' : `${onlineCount}/${minerCount} online`),
     },
     {
       k: 'mempool',
