@@ -81,10 +81,13 @@ function Miners({ bitaxe, chain }) {
   // good list (shown below, marked stale), and an all-offline fleet also sets err
   // but is a real list of rigs that are down.
   const noList = bitaxe.miners.length === 0 && !bitaxe.loading;
-  // Same order as the sidebar FLEET cell and the mobile Fleet tile: an empty list
+  // Same order as the desktop ticker's FLEET cell and the mobile Fleet tile: an empty list
   // only means "none configured" once /api/miners has answered. A failed fetch with
   // nothing retained is offline (the Pages build lands here: /api/miners 404s).
   const emptyState = bitaxe.err ? 'offline' : bitaxe.lastOk ? 'none' : 'pending';
+  // Offline with no answer ever (the Pages build, or a backend not yet set up) still
+  // points at the setup guide; offline after an answer is an outage, so it does not.
+  const showSetupHint = emptyState === 'none' || (emptyState === 'offline' && !bitaxe.lastOk);
 
   if (noList) {
     return (
@@ -106,19 +109,19 @@ function Miners({ bitaxe, chain }) {
           <div style={{ fontFamily: T.sans, fontSize: u(11), fontWeight: 700, color: T.ink2, marginBottom: u(6) }}>
             {emptyState === 'offline' ? 'Miners offline' : emptyState === 'none' ? 'No miners configured' : '…'}
           </div>
-          {emptyState === 'none' && (
-          <div style={{ fontFamily: T.body, fontSize: u(11), fontStyle: 'italic', color: T.ink3, lineHeight: 1.5 }}>
-            Run a BitAxe on your local network to see live hashrate,
-            power, and temperature stats here. See the{' '}
-            <a
-              href="https://github.com/GitHubxSuperKai/the-daily-node#bitaxe-setup"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: T.orange, textDecoration: 'none' }}
-            >
-              setup guide →
-            </a>
-          </div>
+          {showSetupHint && (
+            <div style={{ fontFamily: T.body, fontSize: u(11), fontStyle: 'italic', color: T.ink3, lineHeight: 1.5 }}>
+              Run a BitAxe on your local network to see live hashrate,
+              power, and temperature stats here. See the{' '}
+              <a
+                href="https://github.com/GitHubxSuperKai/the-daily-node#bitaxe-setup"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: T.orange, textDecoration: 'none' }}
+              >
+                setup guide →
+              </a>
+            </div>
           )}
         </div>
       </div>

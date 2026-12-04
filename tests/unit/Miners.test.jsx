@@ -28,11 +28,13 @@ describe('Miners', () => {
     expect(screen.getByText(/stale/i)).toBeDefined();
   });
 
-  it('reads offline, not "no miners configured", when the fetch failed and no list is retained', () => {
-    wrap({ miners: [], err: true, fetchFailed: true });
+  it('reads offline, with the setup guide, when /api/miners has never answered (the Pages build)', () => {
+    // A backend that never answered (GitHub Pages: /api/miners 404s) most likely
+    // is not set up, so keep pointing at the setup guide.
+    wrap({ miners: [], err: true, fetchFailed: true, lastOk: null });
     expect(screen.getByText('Miners offline')).toBeDefined();
     expect(screen.queryByText(/no miners configured/i)).toBeNull();
-    expect(screen.queryByText(/setup guide/i)).toBeNull();
+    expect(screen.getByText(/setup guide/i)).toBeDefined();
   });
 
   it('reads "No miners configured", with the setup guide, once /api/miners answered empty', () => {
@@ -47,9 +49,11 @@ describe('Miners', () => {
     expect(screen.queryByText(/no miners configured|miners offline/i)).toBeNull();
   });
 
-  it('a failed fetch after an answered empty fleet reads offline', () => {
+  it('a failed fetch after an answered empty fleet reads offline, without the setup guide', () => {
+    // The backend answered before, so this is an outage, not a missing setup.
     wrap({ miners: [], err: true, fetchFailed: true, lastOk: 1 });
     expect(screen.getByText('Miners offline')).toBeDefined();
+    expect(screen.queryByText(/setup guide/i)).toBeNull();
   });
 
   it('shows nothing while the first fetch is still loading', () => {
