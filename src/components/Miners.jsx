@@ -81,7 +81,7 @@ function Miners({ bitaxe, chain }) {
   // good list (shown below, marked stale), and an all-offline fleet also sets err
   // but is a real list of rigs that are down.
   const noList = bitaxe.miners.length === 0 && !bitaxe.loading;
-  // Same order as the sidebar FLEET cell and the mobile Fleet tile: an empty list
+  // Same order as the desktop ticker's FLEET cell and the mobile Fleet tile: an empty list
   // only means "none configured" once /api/miners has answered. A failed fetch with
   // nothing retained is offline (the Pages build lands here: /api/miners 404s).
   const emptyState = bitaxe.err ? 'offline' : bitaxe.lastOk ? 'none' : 'pending';
