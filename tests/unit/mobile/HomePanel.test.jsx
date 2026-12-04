@@ -79,6 +79,25 @@ describe('HomePanel', () => {
     expect(dot.style.background).toBe(`rgb(${hex.join(', ')})`);
   });
 
+  // The Fleet tile follows the desktop ticker's FLEET cell for an empty fleet.
+  it('no miners configured reads "none configured" in the Fleet tile once /api/miners answered', () => {
+    const bitaxe = { miners: [], err: false, fetchFailed: false, loading: false, lastOk: Date.now(), interval: 30000 };
+    wrap(<HomePanel {...baseProps} bitaxe={bitaxe} onNavigate={() => {}} />);
+    expect(screen.getByTestId('fleet-tile').textContent).toBe('none configured');
+  });
+
+  it('an empty fleet keeps the ellipsis in the Fleet tile before /api/miners has answered', () => {
+    const bitaxe = { miners: [], err: false, fetchFailed: false, loading: true, lastOk: null, interval: 30000 };
+    wrap(<HomePanel {...baseProps} bitaxe={bitaxe} onNavigate={() => {}} />);
+    expect(screen.getByTestId('fleet-tile').textContent).toBe('…');
+  });
+
+  it('an empty fleet reads "offline" in the Fleet tile when the fetch fails', () => {
+    const bitaxe = { miners: [], err: true, fetchFailed: true, loading: false, lastOk: Date.now(), interval: 30000 };
+    wrap(<HomePanel {...baseProps} bitaxe={bitaxe} onNavigate={() => {}} />);
+    expect(screen.getByTestId('fleet-tile').textContent).toBe('offline');
+  });
+
   it('renders BTC, Fleet summary, and Lead headline tiles', () => {
     wrap(<HomePanel {...baseProps} onNavigate={() => {}} />);
     expect(screen.getByText(/BTC \/ USD/i)).toBeDefined();

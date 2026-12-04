@@ -82,7 +82,9 @@ function HomePanel({ clock, btc, chain, bitaxe, weather, rss, prefs, onNavigate 
       >
         <div data-testid="fleet-tile" style={{ fontFamily: T.mono, fontSize: 16, color: T.ink, fontFeatureSettings: '"tnum" 1, "lnum" 1' }}>
           {minerCount === 0
-            ? <span style={{ color: T.ink3 }}>No miners configured</span>
+            // Same order as the desktop ticker's FLEET cell: an empty list only
+            // means "none configured" once /api/miners has answered.
+            ? <span style={{ color: T.ink3 }}>{bitaxe.err ? 'offline' : bitaxe.lastOk ? 'none configured' : '…'}</span>
             : <>
                 {onlineCount}/{minerCount} online · {totalHashTHs.toFixed(2)} TH/s
                 {hottest > 0 && <span style={{ color: T.ink3 }}> · hottest {Math.round(hottest)}°C</span>}
