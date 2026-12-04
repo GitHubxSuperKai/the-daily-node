@@ -81,6 +81,10 @@ function Miners({ bitaxe, chain }) {
   // good list (shown below, marked stale), and an all-offline fleet also sets err
   // but is a real list of rigs that are down.
   const noList = bitaxe.miners.length === 0 && !bitaxe.loading;
+  // Same order as the sidebar FLEET cell and the mobile Fleet tile: an empty list
+  // only means "none configured" once /api/miners has answered. A failed fetch with
+  // nothing retained is offline (the Pages build lands here: /api/miners 404s).
+  const emptyState = bitaxe.err ? 'offline' : bitaxe.lastOk ? 'none' : 'pending';
 
   if (noList) {
     return (
@@ -100,8 +104,9 @@ function Miners({ bitaxe, chain }) {
         </div>
         <div style={{ borderLeft: `${u(3)} solid ${T.rule}`, paddingLeft: u(12), paddingTop: u(4), paddingBottom: u(4) }}>
           <div style={{ fontFamily: T.sans, fontSize: u(11), fontWeight: 700, color: T.ink2, marginBottom: u(6) }}>
-            No miners connected
+            {emptyState === 'offline' ? 'Miners offline' : emptyState === 'none' ? 'No miners configured' : '…'}
           </div>
+          {emptyState === 'none' && (
           <div style={{ fontFamily: T.body, fontSize: u(11), fontStyle: 'italic', color: T.ink3, lineHeight: 1.5 }}>
             Run a BitAxe on your local network to see live hashrate,
             power, and temperature stats here. See the{' '}
@@ -114,6 +119,7 @@ function Miners({ bitaxe, chain }) {
               setup guide →
             </a>
           </div>
+          )}
         </div>
       </div>
     );

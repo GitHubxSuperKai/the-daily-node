@@ -24,23 +24,37 @@ describe('Miners', () => {
     // and mobile panel all show it, so the desktop section must not blank.
     wrap({ miners: [makeMiner()], err: true, fetchFailed: true });
     expect(screen.getByText(makeMiner().data.hostname)).toBeDefined();
-    expect(screen.queryByText(/no miners connected/i)).toBeNull();
+    expect(screen.queryByText(/no miners configured|miners offline/i)).toBeNull();
     expect(screen.getByText(/stale/i)).toBeDefined();
   });
 
-  it('shows the no-miners state when there is no list', () => {
+  it('reads offline, not "no miners configured", when the fetch failed and no list is retained', () => {
     wrap({ miners: [], err: true, fetchFailed: true });
-    expect(screen.getByText(/no miners connected/i)).toBeDefined();
+    expect(screen.getByText('Miners offline')).toBeDefined();
+    expect(screen.queryByText(/no miners configured/i)).toBeNull();
+    expect(screen.queryByText(/setup guide/i)).toBeNull();
   });
 
-  it('shows the no-miners state for a successful empty fetch', () => {
-    wrap({ miners: [] });
-    expect(screen.getByText(/no miners connected/i)).toBeDefined();
+  it('reads "No miners configured", with the setup guide, once /api/miners answered empty', () => {
+    wrap({ miners: [], lastOk: 1 });
+    expect(screen.getByText('No miners configured')).toBeDefined();
+    expect(screen.getByText(/setup guide/i)).toBeDefined();
+  });
+
+  it('reads pending, not "none configured", before /api/miners has answered', () => {
+    wrap({ miners: [], lastOk: null });
+    expect(screen.getByText('…')).toBeDefined();
+    expect(screen.queryByText(/no miners configured|miners offline/i)).toBeNull();
+  });
+
+  it('a failed fetch after an answered empty fleet reads offline', () => {
+    wrap({ miners: [], err: true, fetchFailed: true, lastOk: 1 });
+    expect(screen.getByText('Miners offline')).toBeDefined();
   });
 
   it('shows nothing while the first fetch is still loading', () => {
     wrap({ miners: [], loading: true });
-    expect(screen.queryByText(/no miners connected/i)).toBeNull();
+    expect(screen.queryByText(/no miners configured|miners offline/i)).toBeNull();
   });
 
   it('lists an all-offline fleet as offline rigs, not as no miners', () => {
@@ -51,7 +65,7 @@ describe('Miners', () => {
       err: true,
       fetchFailed: false,
     });
-    expect(screen.queryByText(/no miners connected/i)).toBeNull();
+    expect(screen.queryByText(/no miners configured|miners offline/i)).toBeNull();
     expect(screen.getByText('0/2 active')).toBeDefined();
     expect(screen.getByText(/no rigs online/)).toBeDefined();
     expect(screen.queryByText(/stale/i)).toBeNull();
