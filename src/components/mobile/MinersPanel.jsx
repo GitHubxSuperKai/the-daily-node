@@ -43,8 +43,10 @@ function MinersPanel({ bitaxe, chain }) {
       <section style={{ paddingBottom: 16, borderBottom: `1px solid ${T.rule2}` }}>
         <div style={sectionLabel(T)}>Fleet</div>
         {miners.length === 0 ? (
+          // Same order as the Home Fleet tile and the desktop ticker's FLEET cell:
+          // an empty list only means "none configured" once /api/miners has answered.
           <div style={{ fontFamily: T.sans, fontSize: 14, color: T.ink3 }}>
-            No miners configured — open Settings
+            {bitaxe.err ? 'offline' : bitaxe.lastOk ? 'None configured — open Settings' : '…'}
           </div>
         ) : (
           <>
