@@ -44,9 +44,22 @@ describe('MinersPanel', () => {
     expect(screen.getByText('offline')).toBeDefined();
   });
 
-  it('shows empty state when no miners configured', () => {
-    wrap(<MinersPanel bitaxe={{ miners: [] }} />);
-    expect(screen.getByText(/no miners configured/i)).toBeDefined();
+  // The empty state follows the Home Fleet tile and the desktop ticker's FLEET cell.
+  const fleetSummary = () => screen.getByText('Fleet').nextSibling.textContent;
+
+  it('shows "none configured" once /api/miners answered an empty list', () => {
+    wrap(<MinersPanel bitaxe={{ miners: [], err: false, fetchFailed: false, loading: false, lastOk: Date.now() }} />);
+    expect(fleetSummary()).toBe('None configured — open Settings');
+  });
+
+  it('keeps the ellipsis for an empty list before /api/miners has answered', () => {
+    wrap(<MinersPanel bitaxe={{ miners: [], err: false, fetchFailed: false, loading: true, lastOk: null }} />);
+    expect(fleetSummary()).toBe('…');
+  });
+
+  it('shows "offline" for an empty list when the fetch fails', () => {
+    wrap(<MinersPanel bitaxe={{ miners: [], err: true, fetchFailed: true, loading: false, lastOk: Date.now() }} />);
+    expect(fleetSummary()).toBe('offline');
   });
 });
 
@@ -91,8 +104,8 @@ describe('MinersPanel — efficiency and solo stats', () => {
   });
 
   it('existing tests still pass when chain prop omitted', () => {
-    wrap(<MinersPanel bitaxe={{ miners: [] }} />);
-    expect(screen.getByText(/no miners configured/i)).toBeDefined();
+    wrap(<MinersPanel bitaxe={{ miners: [], lastOk: Date.now() }} />);
+    expect(screen.getByText(/none configured/i)).toBeDefined();
   });
 });
 
@@ -183,7 +196,7 @@ describe('MinersPanel stale marker', () => {
 
   it('does not mark stale when a failed fetch has no retained list', () => {
     wrap(<MinersPanel bitaxe={{ miners: [], loading: false, err: true, fetchFailed: true }} />);
-    expect(screen.getByText(/no miners configured/i)).toBeDefined();
+    expect(screen.getByText('offline', { exact: true })).toBeDefined();
     expect(screen.queryByText(/stale/i)).toBeNull();
   });
 });
