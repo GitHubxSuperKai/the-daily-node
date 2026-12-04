@@ -3,7 +3,8 @@
 //       never answers (harness router rule 1, `backend: 'pages'`). Open Settings.
 // EXPECT: The page renders with no ErrorBoundary fallback (the harness checks after
 //         every test). The news column shows headlines from the rss2json fixtures.
-//         The Field Report shows its no-miners state, "No miners connected", and
+//         The Field Report reads "Miners offline" (the /api/miners 404 is a failed fetch,
+//         not an empty fleet), and
 //         Settings' Miners section reads "No miners configured."
 // WHY: deploy.yml publishes this mode on every push to main, so it is the public face
 //      of the app. useRSS falls back to rss2json when /api/rss fails, and useBitaxe
@@ -71,7 +72,7 @@ test('without a backend the page degrades cleanly', async ({ page, baseURL }, te
   const traffic = watchTraffic(page, baseURL);
 
   await page.goto('/');
-  await expect(page.getByText('No miners connected', { exact: true })).toBeVisible();
+  await expect(page.getByText('Miners offline', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '⚙ Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
