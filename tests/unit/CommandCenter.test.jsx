@@ -161,6 +161,15 @@ describe('CommandCenter — desktop smoke render', () => {
     const base = makeProps();
     renderCC({ bitaxe: { ...base.bitaxe, miners: [], err: true, fetchFailed: true, loading: false, lastOk: Date.now() } });
     expect(minersRowColor()).toBe(rgb(LIGHT.orange));
+    // Same order as the ticker FLEET cell and the Field Report: err reads offline.
+    expect(minersRowDetail()).toBe('offline');
+  });
+
+  it('a failed first fetch reads offline in the miners status detail, not "0/0 online"', () => {
+    // /api/miners never answered (the Pages build: it 404s), so there is no list.
+    const base = makeProps();
+    renderCC({ bitaxe: { ...base.bitaxe, miners: [], err: true, fetchFailed: true, loading: false, lastOk: null } });
+    expect(minersRowDetail()).toBe('offline');
   });
 
   it('survives a fully degraded feed set — every source null or erroring', () => {
