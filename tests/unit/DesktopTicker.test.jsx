@@ -51,3 +51,20 @@ describe('DesktopTicker FLEET stale marker', () => {
     expect(screen.queryByText(/stale/i)).toBeNull();
   });
 });
+
+describe('DesktopTicker FLEET with no miners configured', () => {
+  it('reads "none configured" once /api/miners answered an empty list', () => {
+    render(ticker({ ...OK, miners: [], lastOk: Date.now() }));
+    for (const item of fleetItems()) expect(item.textContent).toBe('FLEETnone configured');
+  });
+
+  it('keeps the ellipsis before /api/miners has answered', () => {
+    render(ticker({ ...OK, miners: [], loading: true, lastOk: null }));
+    for (const item of fleetItems()) expect(item.textContent).toBe('FLEET…');
+  });
+
+  it('reads "offline" when a fetch fails, even with an empty kept list', () => {
+    render(ticker({ ...FAILED, miners: [], lastOk: Date.now() }));
+    for (const item of fleetItems()) expect(item.textContent).toBe('FLEEToffline');
+  });
+});

@@ -50,7 +50,7 @@ export function DesktopTicker({ btc: _btc, chain, bitaxe, feedHealth }) {
     ['CLR', blocksToClr != null ? `${blocksToClr} blk` : '—', 'to clear', blocksToClrCol],
     ['SUPPLY', chain.data ? chain.data.circulating : '—', '', T.ink3],
     ['HALVING', chain.data?.nextHalvingDate || '—', halvingBlocksLeft !== '—' ? `${halvingBlocksLeft} blk` : '', T.ink3],
-    ['FLEET', onlineCount > 0 ? `${totalHashrateTHS.toFixed(2)} TH/s` : bitaxe.err ? 'offline' : '…', onlineCount > 0 ? `${combinedEff} J/TH` : '', T.ink3, <StaleMark bitaxe={bitaxe} />],
+    ['FLEET', onlineCount > 0 ? `${totalHashrateTHS.toFixed(2)} TH/s` : bitaxe.err ? 'offline' : (bitaxe.miners.length === 0 && bitaxe.lastOk) ? 'none configured' : '…', onlineCount > 0 ? `${combinedEff} J/TH` : '', T.ink3, <StaleMark bitaxe={bitaxe} />],
     ['SOLO', `1:${soloOdds ? fmtNum(soloOdds.oddsPerDay) : '—'}/d`, etaStr, T.ink3],
   ];
 

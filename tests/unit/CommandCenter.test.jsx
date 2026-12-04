@@ -131,18 +131,29 @@ describe('CommandCenter — desktop smoke render', () => {
   // once /api/miners has answered (an empty list), the row reads fine, not down.
   const minersRowColor = () =>
     screen.getAllByText((_, el) => el.tagName === 'SPAN' && el.textContent === '●miners')[0].firstChild.style.color;
+  const minersRowDetail = () =>
+    screen.getAllByText((_, el) => el.tagName === 'SPAN' && el.textContent === '●miners')[0].nextSibling.textContent;
   const rgb = hexColor => `rgb(${hexColor.match(/^#(..)(..)(..)$/).slice(1).map(h => parseInt(h, 16)).join(', ')})`;
 
   it('no miners configured reads as fine in the status rows once /api/miners answered', () => {
     const base = makeProps();
     renderCC({ bitaxe: { ...base.bitaxe, miners: [], err: false, fetchFailed: false, loading: false, lastOk: Date.now() } });
     expect(minersRowColor()).toBe(rgb(LIGHT.green));
+    expect(minersRowDetail()).toBe('none configured');
+  });
+
+  it('a configured fleet keeps the online count in the miners status detail', () => {
+    const base = makeProps();
+    renderCC({ bitaxe: { ...base.bitaxe, err: false, fetchFailed: false, loading: false, lastOk: Date.now() } });
+    expect(minersRowDetail()).toMatch(/^\d+\/\d+ online$/);
+    expect(minersRowDetail()).not.toBe('0/0 online');
   });
 
   it('no miners configured reads as pending before /api/miners has answered', () => {
     const base = makeProps();
     renderCC({ bitaxe: { ...base.bitaxe, miners: [], err: false, fetchFailed: false, loading: true, lastOk: null } });
     expect(minersRowColor()).toBe(rgb(LIGHT.ink4));
+    expect(minersRowDetail()).toBe('connecting');
   });
 
   it('no miners configured, then a failed fetch, reads stale (kept answer), not down', () => {
