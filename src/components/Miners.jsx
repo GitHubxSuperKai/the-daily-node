@@ -107,18 +107,18 @@ function Miners({ bitaxe, chain }) {
             {emptyState === 'offline' ? 'Miners offline' : emptyState === 'none' ? 'No miners configured' : '…'}
           </div>
           {emptyState === 'none' && (
-          <div style={{ fontFamily: T.body, fontSize: u(11), fontStyle: 'italic', color: T.ink3, lineHeight: 1.5 }}>
-            Run a BitAxe on your local network to see live hashrate,
-            power, and temperature stats here. See the{' '}
-            <a
-              href="https://github.com/GitHubxSuperKai/the-daily-node#bitaxe-setup"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: T.orange, textDecoration: 'none' }}
-            >
-              setup guide →
-            </a>
-          </div>
+            <div style={{ fontFamily: T.body, fontSize: u(11), fontStyle: 'italic', color: T.ink3, lineHeight: 1.5 }}>
+              Run a BitAxe on your local network to see live hashrate,
+              power, and temperature stats here. See the{' '}
+              <a
+                href="https://github.com/GitHubxSuperKai/the-daily-node#bitaxe-setup"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: T.orange, textDecoration: 'none' }}
+              >
+                setup guide →
+              </a>
+            </div>
           )}
         </div>
       </div>
