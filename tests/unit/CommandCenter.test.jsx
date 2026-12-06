@@ -189,6 +189,15 @@ describe('CommandCenter — desktop smoke render', () => {
     expect(minersRowDetail()).toBe('1/2 online');
   });
 
+  it('a failed fetch with a miner online in the kept list keeps the count, like the ticker', () => {
+    // useBitaxe keeps the last list on a failed fetch and sets err; the ticker still shows hashrate.
+    const base = makeProps();
+    const [up] = base.bitaxe.miners;
+    const miners = [up, { ...up, ip: '10.0.0.3', online: false, data: undefined }];
+    renderCC({ bitaxe: { ...base.bitaxe, miners, err: true, fetchFailed: true, loading: false, lastOk: Date.now() } });
+    expect(minersRowDetail()).toBe('1/2 online');
+  });
+
   it('survives a fully degraded feed set — every source null or erroring', () => {
     // The all-APIs-down path, exercising the derived-value block (halvings,
     // blockReward, mempoolMB, the sys array) with nothing to derive from.
