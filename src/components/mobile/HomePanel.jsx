@@ -16,7 +16,8 @@ function HomePanel({ clock, btc, chain, bitaxe, weather, rss, prefs, onNavigate 
   const [wxExpanded, setWxExpanded] = React.useState(false);
 
   const miners = bitaxe.miners || [];
-  const onlineCount = miners.filter(m => m.online).length;
+  // Online means online AND reporting data — same rule as desktop's getMinerStatus.
+  const onlineCount = miners.filter(m => m.online && m.data).length;
   const minerCount  = miners.length;
   const totalHashTHs = miners.reduce((s, m) => s + (m.online ? (m.data ? m.data.hashRate || 0 : 0) : 0), 0) / 1000;
   const hottest = miners.reduce((max, m) => {
@@ -32,7 +33,7 @@ function HomePanel({ clock, btc, chain, bitaxe, weather, rss, prefs, onNavigate 
   const btcChange = btc.data ? btc.data.chgPct : null;
   const btcUp = btcChange != null && btcChange >= 0;
 
-  const onlineCountForFeed = bitaxe.miners ? bitaxe.miners.filter(m => m.online).length : 0;
+  const onlineCountForFeed = bitaxe.miners ? bitaxe.miners.filter(m => m.online && m.data).length : 0;
   const minerCountForFeed = bitaxe.miners ? bitaxe.miners.length : 0;
 
   const freshNow = Date.now();
