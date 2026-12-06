@@ -108,11 +108,14 @@ export function CommandCenter({
     {
       k: 'miners',
       state: sourceFreshness({ hasData: onlineCount > 0 || noMinersConfigured, err: bitaxe.err, lastOk: bitaxe.lastOk, interval: bitaxe.interval }, freshNow),
-      // An empty list reads like the ticker FLEET cell and the Field Report: offline
-      // on err, none configured once /api/miners answered. A configured fleet keeps its count.
+      // Same order as the ticker FLEET cell: a miner online keeps the count; otherwise
+      // offline on err (a failed fetch or every miner offline), none configured once
+      // /api/miners answered with an empty list.
       d: withAge(sysAgeOf(bitaxe.lastOk), bitaxe.loading ? 'connecting'
-        : minerCount > 0 ? `${onlineCount}/${minerCount} online`
-        : bitaxe.err ? 'offline' : noMinersConfigured ? 'none configured' : '…'),
+        : onlineCount > 0 ? `${onlineCount}/${minerCount} online`
+        : bitaxe.err ? 'offline'
+        : minerCount > 0 ? `0/${minerCount} online`
+        : noMinersConfigured ? 'none configured' : '…'),
     },
     {
       k: 'mempool',
