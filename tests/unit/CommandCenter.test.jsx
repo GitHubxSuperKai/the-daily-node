@@ -173,12 +173,20 @@ describe('CommandCenter — desktop smoke render', () => {
     expect(minersRowColor()).toBe(rgb(LIGHT.red));
   });
 
-  it('an all-offline configured fleet keeps its count, not "offline"', () => {
-    // useBitaxe sets err when every miner is offline; the row still counts the rigs.
+  it('an all-offline configured fleet reads offline, like the ticker FLEET cell', () => {
+    // useBitaxe sets err when every miner is offline; the ticker FLEET cell reads offline.
     const base = makeProps();
     const miners = base.bitaxe.miners.map(m => ({ ...m, online: false, data: undefined }));
     renderCC({ bitaxe: { ...base.bitaxe, miners, err: true, fetchFailed: false, loading: false, lastOk: Date.now() } });
-    expect(minersRowDetail()).toBe(`0/${miners.length} online`);
+    expect(minersRowDetail()).toBe('offline');
+  });
+
+  it('a partly offline configured fleet keeps its count', () => {
+    const base = makeProps();
+    const [up] = base.bitaxe.miners;
+    const miners = [up, { ...up, ip: '10.0.0.3', online: false, data: undefined }];
+    renderCC({ bitaxe: { ...base.bitaxe, miners, err: false, fetchFailed: false, loading: false, lastOk: Date.now() } });
+    expect(minersRowDetail()).toBe('1/2 online');
   });
 
   it('survives a fully degraded feed set — every source null or erroring', () => {
