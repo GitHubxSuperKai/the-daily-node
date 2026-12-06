@@ -177,4 +177,27 @@ describe('HomePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /collapse weather/i }));
     expect(screen.queryByText('W 12 mph')).toBeNull();
   });
+
+  // Desktop (getMinerStatus, CommandCenter, ticker) counts a miner as online only
+  // when it is online AND carries data; mobile must agree or the same rig reads
+  // green on one surface and red on the other.
+  describe.each([
+    ['no data key', { ip: '3.3.3.3', online: true }],
+    ['data: null',  { ip: '3.3.3.3', online: true, data: null }],
+  ])('an online miner with %s', (_label, miner) => {
+    it('is not counted online in the Fleet tile', () => {
+      const bitaxe = { err: false, lastOk: Date.now(), interval: 30000, miners: [miner] };
+      wrap(<HomePanel {...baseProps} bitaxe={bitaxe} onNavigate={() => {}} />);
+      expect(screen.getByText(/0\/1 online/)).toBeDefined();
+    });
+
+    it('reads the same as an offline miner in the Feeds tile', () => {
+      const base = { err: false, lastOk: Date.now(), interval: 30000 };
+      const { unmount } = wrap(<HomePanel {...baseProps} bitaxe={{ ...base, miners: [{ ip: '3.3.3.3', online: false }] }} onNavigate={() => {}} />);
+      const offlineBg = screen.getByText('Miners').previousSibling.style.background;
+      unmount();
+      wrap(<HomePanel {...baseProps} bitaxe={{ ...base, miners: [miner] }} onNavigate={() => {}} />);
+      expect(screen.getByText('Miners').previousSibling.style.background).toBe(offlineBg);
+    });
+  });
 });

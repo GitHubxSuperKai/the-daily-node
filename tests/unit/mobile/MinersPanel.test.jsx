@@ -199,4 +199,24 @@ describe('MinersPanel stale marker', () => {
     expect(screen.getByText('offline', { exact: true })).toBeDefined();
     expect(screen.queryByText(/stale/i)).toBeNull();
   });
+
+  // Desktop's getMinerStatus treats online-without-data as unreachable (red);
+  // the mobile tab must read the same rig the same way.
+  describe.each([
+    ['no data key', { ip: '10.0.0.3', online: true }],
+    ['data: null',  { ip: '10.0.0.3', online: true, data: null }],
+  ])('an online miner with %s', (_label, miner) => {
+    it('is not counted online in the fleet summary', () => {
+      wrap(<MinersPanel bitaxe={{ miners: [miner] }} />);
+      expect(screen.getByText(/0\/1 online/)).toBeDefined();
+    });
+
+    it('reads offline in red on its row', () => {
+      wrap(<MinersPanel bitaxe={{ miners: [miner] }} />);
+      const label = screen.getByText('offline', { exact: true });
+      const red = `rgb(${LIGHT.red.match(/^#(..)(..)(..)$/).slice(1).map(h => parseInt(h, 16)).join(', ')})`;
+      expect(label.style.color).toBe(red);
+      expect(label.previousSibling.firstChild.style.background).toBe(red);
+    });
+  });
 });

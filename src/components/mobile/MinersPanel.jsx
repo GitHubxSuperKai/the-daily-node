@@ -19,7 +19,8 @@ function sectionLabel(T) {
 function MinersPanel({ bitaxe, chain }) {
   const T = useT();
   const miners = bitaxe.miners || [];
-  const onlineCount = miners.filter(m => m.online).length;
+  // Online means online AND reporting data — same rule as desktop's getMinerStatus.
+  const onlineCount = miners.filter(m => m.online && m.data).length;
   const totalHashTHs = miners.reduce((s, m) => s + (m.online && m.data ? m.data.hashRate || 0 : 0), 0) / 1000;
 
   const onlineMiners     = miners.filter(m => m.online && m.data);
@@ -121,6 +122,7 @@ function MinersPanel({ bitaxe, chain }) {
               const sharesRej = m.online && m.data ? (m.data.sharesRejected || 0) : null;
               const hasStats = watts !== null || uptime !== null || sharesAcc !== null;
               const fwOld = m.online && m.data && isFirmwareOutdated(m.data.version, bitaxe.latestFirmware);
+              const up = !!(m.online && m.data);
               return (
                 <div key={m.ip} style={{
                   paddingBottom: 12,
@@ -131,7 +133,7 @@ function MinersPanel({ bitaxe, chain }) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{
                         width: 8, height: 8, borderRadius: '50%',
-                        background: m.online ? T.green : T.red,
+                        background: up ? T.green : T.red,
                         display: 'inline-block', flexShrink: 0,
                       }} />
                       <span style={{ fontFamily: T.sans, fontSize: 14, color: T.ink }}>
@@ -150,10 +152,10 @@ function MinersPanel({ bitaxe, chain }) {
                     </div>
                     <span style={{
                       fontFamily: T.mono, fontSize: 13,
-                      color: m.online ? T.ink : T.red,
+                      color: up ? T.ink : T.red,
                       fontFeatureSettings: '"tnum" 1, "lnum" 1',
                     }}>
-                      {m.online
+                      {up
                         ? `${hashTHs} TH/s${temp != null ? `  ${temp}°C` : ''}`
                         : 'offline'
                       }
