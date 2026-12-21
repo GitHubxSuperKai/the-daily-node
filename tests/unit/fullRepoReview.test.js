@@ -46,20 +46,33 @@ const settle = (result) => {
 async function run(review, votes = {}) {
   const logs = [];
   const groupKeys = [];
+  // A mistake in the stub would be swallowed as an agent failure, so record it instead.
+  const unexpected = [];
   const agent = async (_prompt, { label }) => {
     const verify = /^verify:(.+):v(\d)$/.exec(label);
-    if (verify) return settle(votes[verify[1]][Number(verify[2])]);
-    const key = /^review:(.+)$/.exec(label)[1];
+    if (verify && Number(verify[2]) in (votes[verify[1]] ?? [])) {
+      return settle(votes[verify[1]][Number(verify[2])]);
+    }
+    const key = /^review:(.+)$/.exec(label)?.[1];
+    if (!key) {
+      unexpected.push(label);
+      return null;
+    }
     groupKeys.push(key);
     return settle(review(key));
   };
   const report = await runWorkflow(agent, parallel, pipeline, m => logs.push(m), () => {});
+  expect(unexpected).toEqual([]);
   return { report, groupKeys, logs };
 }
 
 const NO_FINDINGS = { findings: [] };
 const finding = (file, severity) => ({ file, severity, category: 'correctness', description: 'd' });
 const files = findings => findings.map(f => f.file).sort();
+const filesByList = report => Object.fromEntries(
+  Object.entries(report.findings).map(([list, found]) => [list, files(found)]));
+const REFUTE = { refuted: true, reasoning: 'refute' };
+const KEEP = { refuted: false, reasoning: 'keep' };
 
 // Every finding comes from one group, the first to ask; the other groups are clean.
 function runWithFindings(findings, votes) {
@@ -104,9 +117,6 @@ describe('full-repo-review: review phase', () => {
 });
 
 describe('full-repo-review: verify phase', () => {
-  const REFUTE = { refuted: true, reasoning: 'refute' };
-  const KEEP = { refuted: false, reasoning: 'keep' };
-
   it.each([
     ['no votes', [null, null, null], 'unverified'],
     ['three thrown votes', [THROW, THROW, THROW], 'unverified'],
@@ -124,9 +134,13 @@ describe('full-repo-review: verify phase', () => {
       const { report } = await runWithFindings([finding('a.js', severity)], { 'a.js': panel });
       const expected = { critical: [], high: [], medium: [], low: [], refuted: [], unverified: [] };
       expected[outcome === 'confirmed' ? severity : outcome] = ['a.js'];
-      const actual = Object.fromEntries(
-        Object.entries(report.findings).map(([list, found]) => [list, files(found)]));
-      expect(actual).toEqual(expected);
+      expect(filesByList(report)).toEqual(expected);
+      const cast = panel.filter(v => v !== null && v !== THROW);
+      expect(Object.values(report.findings).flat()[0].adversarial).toEqual({
+        refuteCount: cast.filter(v => v.refuted).length,
+        totalVotes: cast.length,
+        reasoning: cast.map(v => v.reasoning),
+      });
       expect(report.summary).toMatchObject({
         highSeveritySubmitted: 1,
         highSeverityConfirmed: outcome === 'confirmed' ? 1 : 0,
@@ -139,11 +153,26 @@ describe('full-repo-review: verify phase', () => {
 
 describe('full-repo-review: report', () => {
   it('returns medium and low findings without sending them to verifiers', async () => {
-    // votes is empty, so a verifier asked about either finding would throw in the stub
-    // and the finding would land in `unverified`.
+    // votes is empty, so run() rejects any verifier call.
     const { report } = await runWithFindings([finding('m.js', 'medium'), finding('l.js', 'low')]);
     expect(files(report.findings.medium)).toEqual(['m.js']);
     expect(files(report.findings.low)).toEqual(['l.js']);
-    expect(Object.values(report.findings).flat()).toHaveLength(report.summary.totalRawFindings);
+    expect(report.summary.totalRawFindings).toBe(2);
+  });
+
+  it('keeps every finding from the other groups when one group fails', async () => {
+    const { groupKeys } = await run(() => NO_FINDINGS);
+    const results = {
+      [groupKeys[0]]: null,
+      [groupKeys[1]]: { findings: [finding('a.js', 'high'), finding('b.js', 'critical'), finding('m.js', 'medium')] },
+      [groupKeys[2]]: { findings: [finding('c.js', 'high'), finding('l.js', 'low')] },
+    };
+    const { report } = await run(k => (k in results ? results[k] : NO_FINDINGS), {
+      'a.js': [KEEP, KEEP, KEEP], 'b.js': [REFUTE, REFUTE, KEEP], 'c.js': [null, null, KEEP],
+    });
+    expect(filesByList(report)).toEqual({
+      critical: [], high: ['a.js'], medium: ['m.js'], low: ['l.js'], refuted: ['b.js'], unverified: ['c.js'],
+    });
+    expect(report.summary).toMatchObject({ failedGroups: [groupKeys[0]], totalRawFindings: 5 });
   });
 });
