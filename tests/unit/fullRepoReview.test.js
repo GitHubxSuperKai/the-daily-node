@@ -73,6 +73,9 @@ const finding = (file, severity) => ({
 const files = findings => findings.map(f => f.file).sort();
 const filesByList = report => Object.fromEntries(
   Object.entries(report.findings).map(([list, found]) => [list, files(found)]));
+// Findings in a fixed order, so a test can compare their details without relying on report order.
+const sorted = findings => [...findings].sort(
+  (a, b) => `${a.file}:${a.line}`.localeCompare(`${b.file}:${b.line}`));
 const REFUTE = { refuted: true, reasoning: 'refute' };
 const KEEP = { refuted: false, reasoning: 'keep' };
 
@@ -159,16 +162,20 @@ describe('full-repo-review: report', () => {
   it('returns medium and low findings without sending them to verifiers', async () => {
     // votes is empty, so run() rejects any verifier call.
     const { report } = await runWithFindings([finding('m.js', 'medium'), finding('l.js', 'low')]);
-    expect(files(report.findings.medium)).toEqual(['m.js']);
-    expect(files(report.findings.low)).toEqual(['l.js']);
+    expect(report.findings.medium).toMatchObject([finding('m.js', 'medium')]);
+    expect(report.findings.low).toMatchObject([finding('l.js', 'low')]);
     expect(report.summary.totalRawFindings).toBe(2);
   });
 
   it('keeps every finding from the other groups when one group fails', async () => {
     const { groupKeys } = await run(() => NO_FINDINGS);
     // a.js has two findings of every severity, on different lines, so dropping
-    // "duplicates" by file name fails here whichever list it is done on.
-    const onLine9 = severity => ({ ...finding('a.js', severity), line: '9' });
+    // "duplicates" by file name fails here whichever list it is done on. Every other
+    // detail differs too, so mixing up the two findings fails as well.
+    const onLine9 = severity => ({
+      ...finding('a.js', severity),
+      line: '9', category: 'security', description: `other ${severity} in a.js`, suggestion: 'fix line 9',
+    });
     const results = {
       [groupKeys[0]]: null,
       [groupKeys[1]]: { findings: [
@@ -188,6 +195,10 @@ describe('full-repo-review: report', () => {
       medium: ['a.js', 'a.js', 'm.js'], low: ['a.js', 'a.js', 'l.js'],
       refuted: ['b.js', 'b.js'], unverified: ['c.js', 'c.js'],
     });
+    expect(sorted(report.findings.medium)).toMatchObject(
+      [finding('a.js', 'medium'), onLine9('medium'), finding('m.js', 'medium')]);
+    expect(sorted(report.findings.low)).toMatchObject(
+      [finding('a.js', 'low'), onLine9('low'), finding('l.js', 'low')]);
     expect(report.summary).toMatchObject({
       failedGroups: [groupKeys[0]],
       totalRawFindings: 14,
