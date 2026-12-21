@@ -166,11 +166,14 @@ describe('full-repo-review: report', () => {
 
   it('keeps every finding from the other groups when one group fails', async () => {
     const { groupKeys } = await run(() => NO_FINDINGS);
-    // Several findings share a file, so dropping "duplicates" by file name fails here.
+    // a.js has two findings of every severity, on different lines, so dropping
+    // "duplicates" by file name fails here whichever list it is done on.
+    const onLine9 = severity => ({ ...finding('a.js', severity), line: '9' });
     const results = {
       [groupKeys[0]]: null,
       [groupKeys[1]]: { findings: [
-        finding('a.js', 'critical'), finding('a.js', 'high'), finding('a.js', 'medium'),
+        finding('a.js', 'critical'), finding('a.js', 'high'), finding('a.js', 'medium'), finding('a.js', 'low'),
+        onLine9('critical'), onLine9('high'), onLine9('medium'), onLine9('low'),
         finding('b.js', 'critical'), finding('b.js', 'high'), finding('m.js', 'medium'),
       ] },
       [groupKeys[2]]: { findings: [
@@ -181,14 +184,15 @@ describe('full-repo-review: report', () => {
       'a.js': [KEEP, KEEP, KEEP], 'b.js': [REFUTE, REFUTE, KEEP], 'c.js': [null, null, KEEP],
     });
     expect(filesByList(report)).toEqual({
-      critical: ['a.js'], high: ['a.js'], medium: ['a.js', 'm.js'], low: ['l.js'],
+      critical: ['a.js', 'a.js'], high: ['a.js', 'a.js'],
+      medium: ['a.js', 'a.js', 'm.js'], low: ['a.js', 'a.js', 'l.js'],
       refuted: ['b.js', 'b.js'], unverified: ['c.js', 'c.js'],
     });
     expect(report.summary).toMatchObject({
       failedGroups: [groupKeys[0]],
-      totalRawFindings: 9,
-      highSeveritySubmitted: 6,
-      highSeverityConfirmed: 2,
+      totalRawFindings: 14,
+      highSeveritySubmitted: 8,
+      highSeverityConfirmed: 4,
       highSeverityRefuted: 2,
       highSeverityUnverified: 2,
     });
