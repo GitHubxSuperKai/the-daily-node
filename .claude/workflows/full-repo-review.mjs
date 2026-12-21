@@ -250,7 +250,7 @@ for correctness only.`,
   },
   {
     key: 'tests-repo-tooling',
-    label: 'Test Suite — Repo Tooling (secrets scanner, CodeQL config guard, docker smoke guard, Dockerfile healthcheck, Python runtime version, review-path guard, Dependabot liveness, verify tooling)',
+    label: 'Test Suite — Repo Tooling (secrets scanner, CodeQL config guard, docker smoke guard, Dockerfile healthcheck, Python runtime version, review-path guard, Dependabot liveness, verify tooling, full-repo review workflow)',
     files: [
       'tests/unit/checkSecrets.test.js',
       'tests/unit/checkCodeqlConfig.test.js',
@@ -263,6 +263,7 @@ for correctness only.`,
       'tests/unit/verifyFixtures.test.js',
       'tests/unit/verifySummaryReporter.test.js',
       'tests/unit/verifyMap.test.js',
+      'tests/unit/fullRepoReview.test.js',
     ],
     // Its own group rather than a line in tests-harness: this reviews repo tooling,
     // not the dashboard, so the shared React brief would frame it wrongly — and a
@@ -333,7 +334,12 @@ the --live zero-request failure removed from verdict().
 verifyMap.test.js tests listRubricChanges in scripts/verify-map.cjs against throwaway
 git repos. Same frame. Look for a rubric path or script key with no must-report case,
 a must-report case with no paired must-not-report control, and a merge-base case that
-would still pass if the diff were two-dot instead of three-dot.`,
+would still pass if the diff were two-dot instead of three-dot.
+
+fullRepoReview.test.js runs this workflow's own script with a stubbed agent(). Same
+frame. Look for a failure path (a review agent or a verifier vote that is null or
+throws) with no case, a finding that could vanish from every list in the report without
+a case failing, and a stub that is more forgiving than the Workflow tool it stands in for.`,
   },
   {
     key: 'e2e-verify',
@@ -483,18 +489,25 @@ Instructions:
         label: `review:${group.key}`,
         phase: 'Review',
         schema: FINDINGS_SCHEMA,
-        model: 'claude-fable-5',
+        model: 'fable',
       }
     );
 
-    const count = result ? result.findings.length : 0;
-    log(`  ${group.label}: ${count} finding(s)`);
-    return result ? result.findings : [];
+    // null means the agent failed. Keep it null: an empty list would read as a clean review.
+    if (!result) return null;
+    log(`  ${group.label}: ${result.findings.length} finding(s)`);
+    return result.findings;
   }
 );
 
+// Matched by index, so a group whose stage threw (pipeline gives null) counts as failed too.
+const failedGroups = GROUPS.filter((_, i) => !reviewResults[i]).map(g => g.key);
+const groupsReviewed = GROUPS.length - failedGroups.length;
 const allFindings = reviewResults.filter(Boolean).flat();
-log(`Review complete — ${allFindings.length} raw findings across ${GROUPS.length} groups`);
+log(`Review complete — ${allFindings.length} raw findings across ${groupsReviewed} of ${GROUPS.length} groups`);
+if (failedGroups.length > 0) {
+  log(`FAILED — ${failedGroups.length} group(s) returned no result and were NOT reviewed: ${failedGroups.join(', ')}`);
+}
 
 // ── Phase 2: Adversarial Verification (critical + high only) ───────────────────
 
@@ -538,7 +551,7 @@ Then return your verdict with clear reasoning.`,
             label: `verify:${finding.file}:v${voteIndex}`,
             phase: 'Verify',
             schema: VERDICT_SCHEMA,
-            model: 'claude-fable-5',
+            model: 'fable',
           }
         )
       )
@@ -546,12 +559,15 @@ Then return your verdict with clear reasoning.`,
 
     const validVotes = votes.filter(Boolean);
     const refuteCount = validVotes.filter(v => v.refuted).length;
-    // Survives adversarial review if fewer than 2 of 3 skeptics refute it
-    const confirmed = refuteCount < 2;
+    // Fewer than 2 valid votes cannot settle a finding either way
+    const unverified = validVotes.length < 2;
+    // Refuted only when at least 2 skeptics refute it, so a 1-1 split (one vote missing) is confirmed
+    const confirmed = !unverified && refuteCount < 2;
 
     return {
       ...finding,
       confirmed,
+      unverified,
       adversarial: {
         refuteCount,
         totalVotes: validVotes.length,
@@ -562,9 +578,10 @@ Then return your verdict with clear reasoning.`,
 );
 
 const confirmedHighSeverity = verifiedFindings.filter(f => f.confirmed);
-const refutedFindings      = verifiedFindings.filter(f => !f.confirmed);
+const unverifiedFindings    = verifiedFindings.filter(f => f.unverified);
+const refutedFindings       = verifiedFindings.filter(f => !f.confirmed && !f.unverified);
 
-log(`Verification complete — ${confirmedHighSeverity.length}/${highSeverityFindings.length} confirmed, ${refutedFindings.length} refuted`);
+log(`Verification complete — ${confirmedHighSeverity.length}/${highSeverityFindings.length} confirmed, ${refutedFindings.length} refuted, ${unverifiedFindings.length} unverified`);
 
 // ── Phase 3: Synthesize ────────────────────────────────────────────────────────
 
@@ -573,21 +590,28 @@ phase('Synthesize');
 const criticalFindings = confirmedHighSeverity.filter(f => f.severity === 'critical');
 const highFindings     = confirmedHighSeverity.filter(f => f.severity === 'high');
 const mediumFindings   = otherFindings.filter(f => f.severity === 'medium');
+// Reviewers are told to skip low, but the schema allows it: report any that arrive
+const lowFindings      = otherFindings.filter(f => f.severity === 'low');
 
-log(`Report: ${criticalFindings.length} critical | ${highFindings.length} high | ${mediumFindings.length} medium | ${refutedFindings.length} refuted`);
+log(`Report: ${criticalFindings.length} critical | ${highFindings.length} high | ${mediumFindings.length} medium | ${lowFindings.length} low | ${refutedFindings.length} refuted | ${unverifiedFindings.length} unverified | ${failedGroups.length} group(s) failed`);
 
 return {
   summary: {
-    groupsReviewed:         GROUPS.length,
+    groupsReviewed,
+    groupsFailed:           failedGroups.length,
+    failedGroups,
     totalRawFindings:       allFindings.length,
     highSeveritySubmitted:  highSeverityFindings.length,
     highSeverityConfirmed:  confirmedHighSeverity.length,
     highSeverityRefuted:    refutedFindings.length,
+    highSeverityUnverified: unverifiedFindings.length,
   },
   findings: {
-    critical: criticalFindings,
-    high:     highFindings,
-    medium:   mediumFindings,
-    refuted:  refutedFindings,
+    critical:   criticalFindings,
+    high:       highFindings,
+    medium:     mediumFindings,
+    low:        lowFindings,
+    refuted:    refutedFindings,
+    unverified: unverifiedFindings,
   },
 };
