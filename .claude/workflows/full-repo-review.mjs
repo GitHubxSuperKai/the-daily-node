@@ -483,7 +483,7 @@ Instructions:
         label: `review:${group.key}`,
         phase: 'Review',
         schema: FINDINGS_SCHEMA,
-        model: 'claude-fable-5',
+        model: 'fable',
       }
     );
 
@@ -538,7 +538,7 @@ Then return your verdict with clear reasoning.`,
             label: `verify:${finding.file}:v${voteIndex}`,
             phase: 'Verify',
             schema: VERDICT_SCHEMA,
-            model: 'claude-fable-5',
+            model: 'fable',
           }
         )
       )
