@@ -171,7 +171,7 @@ describe('full-repo-review: report', () => {
     const { groupKeys } = await run(() => NO_FINDINGS);
     // a.js has two findings of every severity, on different lines, so dropping
     // "duplicates" by file name fails here whichever list it is done on. Every other
-    // detail differs too, so mixing up the two medium or two low findings fails as well.
+    // detail differs too, so mixing up the two findings fails as well.
     const onLine9 = severity => ({
       ...finding('a.js', severity),
       line: '9', category: 'security', description: `other ${severity} in a.js`, suggestion: 'fix line 9',
@@ -195,6 +195,10 @@ describe('full-repo-review: report', () => {
       medium: ['a.js', 'a.js', 'm.js'], low: ['a.js', 'a.js', 'l.js'],
       refuted: ['b.js', 'b.js'], unverified: ['c.js', 'c.js'],
     });
+    expect(sorted(report.findings.critical)).toMatchObject(
+      [finding('a.js', 'critical'), onLine9('critical')]);
+    expect(sorted(report.findings.high)).toMatchObject(
+      [finding('a.js', 'high'), onLine9('high')]);
     expect(sorted(report.findings.medium)).toMatchObject(
       [finding('a.js', 'medium'), onLine9('medium'), finding('m.js', 'medium')]);
     expect(sorted(report.findings.low)).toMatchObject(
