@@ -487,14 +487,21 @@ Instructions:
       }
     );
 
-    const count = result ? result.findings.length : 0;
-    log(`  ${group.label}: ${count} finding(s)`);
-    return result ? result.findings : [];
+    // null means the agent failed. Keep it null: an empty list would read as a clean review.
+    if (!result) return null;
+    log(`  ${group.label}: ${result.findings.length} finding(s)`);
+    return result.findings;
   }
 );
 
+// Matched by index, so a group whose stage threw (pipeline gives null) counts as failed too.
+const failedGroups = GROUPS.filter((_, i) => !reviewResults[i]).map(g => g.key);
+const groupsReviewed = GROUPS.length - failedGroups.length;
 const allFindings = reviewResults.filter(Boolean).flat();
-log(`Review complete — ${allFindings.length} raw findings across ${GROUPS.length} groups`);
+log(`Review complete — ${allFindings.length} raw findings across ${groupsReviewed} of ${GROUPS.length} groups`);
+if (failedGroups.length > 0) {
+  log(`FAILED — ${failedGroups.length} group(s) returned no result and were NOT reviewed: ${failedGroups.join(', ')}`);
+}
 
 // ── Phase 2: Adversarial Verification (critical + high only) ───────────────────
 
@@ -546,12 +553,15 @@ Then return your verdict with clear reasoning.`,
 
     const validVotes = votes.filter(Boolean);
     const refuteCount = validVotes.filter(v => v.refuted).length;
+    // Fewer than 2 valid votes cannot settle a finding either way
+    const unverified = validVotes.length < 2;
     // Survives adversarial review if fewer than 2 of 3 skeptics refute it
-    const confirmed = refuteCount < 2;
+    const confirmed = !unverified && refuteCount < 2;
 
     return {
       ...finding,
       confirmed,
+      unverified,
       adversarial: {
         refuteCount,
         totalVotes: validVotes.length,
@@ -562,9 +572,10 @@ Then return your verdict with clear reasoning.`,
 );
 
 const confirmedHighSeverity = verifiedFindings.filter(f => f.confirmed);
-const refutedFindings      = verifiedFindings.filter(f => !f.confirmed);
+const unverifiedFindings    = verifiedFindings.filter(f => f.unverified);
+const refutedFindings       = verifiedFindings.filter(f => !f.confirmed && !f.unverified);
 
-log(`Verification complete — ${confirmedHighSeverity.length}/${highSeverityFindings.length} confirmed, ${refutedFindings.length} refuted`);
+log(`Verification complete — ${confirmedHighSeverity.length}/${highSeverityFindings.length} confirmed, ${refutedFindings.length} refuted, ${unverifiedFindings.length} unverified`);
 
 // ── Phase 3: Synthesize ────────────────────────────────────────────────────────
 
@@ -574,20 +585,24 @@ const criticalFindings = confirmedHighSeverity.filter(f => f.severity === 'criti
 const highFindings     = confirmedHighSeverity.filter(f => f.severity === 'high');
 const mediumFindings   = otherFindings.filter(f => f.severity === 'medium');
 
-log(`Report: ${criticalFindings.length} critical | ${highFindings.length} high | ${mediumFindings.length} medium | ${refutedFindings.length} refuted`);
+log(`Report: ${criticalFindings.length} critical | ${highFindings.length} high | ${mediumFindings.length} medium | ${refutedFindings.length} refuted | ${unverifiedFindings.length} unverified | ${failedGroups.length} group(s) failed`);
 
 return {
   summary: {
-    groupsReviewed:         GROUPS.length,
+    groupsReviewed,
+    groupsFailed:           failedGroups.length,
+    failedGroups,
     totalRawFindings:       allFindings.length,
     highSeveritySubmitted:  highSeverityFindings.length,
     highSeverityConfirmed:  confirmedHighSeverity.length,
     highSeverityRefuted:    refutedFindings.length,
+    highSeverityUnverified: unverifiedFindings.length,
   },
   findings: {
-    critical: criticalFindings,
-    high:     highFindings,
-    medium:   mediumFindings,
-    refuted:  refutedFindings,
+    critical:   criticalFindings,
+    high:       highFindings,
+    medium:     mediumFindings,
+    refuted:    refutedFindings,
+    unverified: unverifiedFindings,
   },
 };
