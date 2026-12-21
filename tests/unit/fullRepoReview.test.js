@@ -48,7 +48,7 @@ async function run(review, votes = {}) {
   const groupKeys = [];
   // A mistake in the stub would be swallowed as an agent failure, so record it instead.
   const unexpected = [];
-  const agent = async (_prompt, { label }) => {
+  const agent = async (_prompt, { label = '(no label)' } = {}) => {
     const verify = /^verify:(.+):v(\d)$/.exec(label);
     if (verify && Number(verify[2]) in (votes[verify[1]] ?? [])) {
       return settle(votes[verify[1]][Number(verify[2])]);
@@ -67,7 +67,9 @@ async function run(review, votes = {}) {
 }
 
 const NO_FINDINGS = { findings: [] };
-const finding = (file, severity) => ({ file, severity, category: 'correctness', description: 'd' });
+const finding = (file, severity) => ({
+  file, severity, line: '7', category: 'correctness', description: `${severity} in ${file}`, suggestion: 'fix it',
+});
 const files = findings => findings.map(f => f.file).sort();
 const filesByList = report => Object.fromEntries(
   Object.entries(report.findings).map(([list, found]) => [list, files(found)]));
@@ -135,8 +137,10 @@ describe('full-repo-review: verify phase', () => {
       const expected = { critical: [], high: [], medium: [], low: [], refuted: [], unverified: [] };
       expected[outcome === 'confirmed' ? severity : outcome] = ['a.js'];
       expect(filesByList(report)).toEqual(expected);
+      const [reported] = Object.values(report.findings).flat();
+      expect(reported).toMatchObject(finding('a.js', severity));
       const cast = panel.filter(v => v !== null && v !== THROW);
-      expect(Object.values(report.findings).flat()[0].adversarial).toEqual({
+      expect(reported.adversarial).toEqual({
         refuteCount: cast.filter(v => v.refuted).length,
         totalVotes: cast.length,
         reasoning: cast.map(v => v.reasoning),
@@ -162,17 +166,35 @@ describe('full-repo-review: report', () => {
 
   it('keeps every finding from the other groups when one group fails', async () => {
     const { groupKeys } = await run(() => NO_FINDINGS);
+    // a.js has two findings of every severity, on different lines, so dropping
+    // "duplicates" by file name fails here whichever list it is done on.
+    const onLine9 = severity => ({ ...finding('a.js', severity), line: '9' });
     const results = {
       [groupKeys[0]]: null,
-      [groupKeys[1]]: { findings: [finding('a.js', 'high'), finding('b.js', 'critical'), finding('m.js', 'medium')] },
-      [groupKeys[2]]: { findings: [finding('c.js', 'high'), finding('l.js', 'low')] },
+      [groupKeys[1]]: { findings: [
+        finding('a.js', 'critical'), finding('a.js', 'high'), finding('a.js', 'medium'), finding('a.js', 'low'),
+        onLine9('critical'), onLine9('high'), onLine9('medium'), onLine9('low'),
+        finding('b.js', 'critical'), finding('b.js', 'high'), finding('m.js', 'medium'),
+      ] },
+      [groupKeys[2]]: { findings: [
+        finding('c.js', 'critical'), finding('c.js', 'high'), finding('l.js', 'low'),
+      ] },
     };
     const { report } = await run(k => (k in results ? results[k] : NO_FINDINGS), {
       'a.js': [KEEP, KEEP, KEEP], 'b.js': [REFUTE, REFUTE, KEEP], 'c.js': [null, null, KEEP],
     });
     expect(filesByList(report)).toEqual({
-      critical: [], high: ['a.js'], medium: ['m.js'], low: ['l.js'], refuted: ['b.js'], unverified: ['c.js'],
+      critical: ['a.js', 'a.js'], high: ['a.js', 'a.js'],
+      medium: ['a.js', 'a.js', 'm.js'], low: ['a.js', 'a.js', 'l.js'],
+      refuted: ['b.js', 'b.js'], unverified: ['c.js', 'c.js'],
     });
-    expect(report.summary).toMatchObject({ failedGroups: [groupKeys[0]], totalRawFindings: 5 });
+    expect(report.summary).toMatchObject({
+      failedGroups: [groupKeys[0]],
+      totalRawFindings: 14,
+      highSeveritySubmitted: 8,
+      highSeverityConfirmed: 4,
+      highSeverityRefuted: 2,
+      highSeverityUnverified: 2,
+    });
   });
 });
