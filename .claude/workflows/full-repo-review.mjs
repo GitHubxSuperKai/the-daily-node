@@ -250,7 +250,7 @@ for correctness only.`,
   },
   {
     key: 'tests-repo-tooling',
-    label: 'Test Suite — Repo Tooling (secrets scanner, CodeQL config guard, docker smoke guard, Dockerfile healthcheck, Python runtime version, review-path guard, Dependabot liveness, verify tooling)',
+    label: 'Test Suite — Repo Tooling (secrets scanner, CodeQL config guard, docker smoke guard, Dockerfile healthcheck, Python runtime version, review-path guard, Dependabot liveness, verify tooling, full-repo review workflow)',
     files: [
       'tests/unit/checkSecrets.test.js',
       'tests/unit/checkCodeqlConfig.test.js',
@@ -263,6 +263,7 @@ for correctness only.`,
       'tests/unit/verifyFixtures.test.js',
       'tests/unit/verifySummaryReporter.test.js',
       'tests/unit/verifyMap.test.js',
+      'tests/unit/fullRepoReview.test.js',
     ],
     // Its own group rather than a line in tests-harness: this reviews repo tooling,
     // not the dashboard, so the shared React brief would frame it wrongly — and a
@@ -333,7 +334,12 @@ the --live zero-request failure removed from verdict().
 verifyMap.test.js tests listRubricChanges in scripts/verify-map.cjs against throwaway
 git repos. Same frame. Look for a rubric path or script key with no must-report case,
 a must-report case with no paired must-not-report control, and a merge-base case that
-would still pass if the diff were two-dot instead of three-dot.`,
+would still pass if the diff were two-dot instead of three-dot.
+
+fullRepoReview.test.js runs this workflow's own script with a stubbed agent(). Same
+frame. Look for a failure path (a review agent or a verifier vote that is null or
+throws) with no case, a finding that could vanish from every list in the report without
+a case failing, and a stub that is more forgiving than the Workflow tool it stands in for.`,
   },
   {
     key: 'e2e-verify',
