@@ -555,7 +555,7 @@ Then return your verdict with clear reasoning.`,
     const refuteCount = validVotes.filter(v => v.refuted).length;
     // Fewer than 2 valid votes cannot settle a finding either way
     const unverified = validVotes.length < 2;
-    // Survives adversarial review if fewer than 2 of 3 skeptics refute it
+    // Refuted only when at least 2 skeptics refute it, so a 1-1 split (one vote missing) is confirmed
     const confirmed = !unverified && refuteCount < 2;
 
     return {
@@ -584,8 +584,10 @@ phase('Synthesize');
 const criticalFindings = confirmedHighSeverity.filter(f => f.severity === 'critical');
 const highFindings     = confirmedHighSeverity.filter(f => f.severity === 'high');
 const mediumFindings   = otherFindings.filter(f => f.severity === 'medium');
+// Reviewers are told to skip low, but the schema allows it: report any that arrive
+const lowFindings      = otherFindings.filter(f => f.severity === 'low');
 
-log(`Report: ${criticalFindings.length} critical | ${highFindings.length} high | ${mediumFindings.length} medium | ${refutedFindings.length} refuted | ${unverifiedFindings.length} unverified | ${failedGroups.length} group(s) failed`);
+log(`Report: ${criticalFindings.length} critical | ${highFindings.length} high | ${mediumFindings.length} medium | ${lowFindings.length} low | ${refutedFindings.length} refuted | ${unverifiedFindings.length} unverified | ${failedGroups.length} group(s) failed`);
 
 return {
   summary: {
@@ -602,6 +604,7 @@ return {
     critical:   criticalFindings,
     high:       highFindings,
     medium:     mediumFindings,
+    low:        lowFindings,
     refuted:    refutedFindings,
     unverified: unverifiedFindings,
   },
