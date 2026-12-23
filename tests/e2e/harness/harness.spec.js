@@ -11,7 +11,7 @@
 // block the probes before they reach the router. These tests are tagged @harness and
 // are excluded from --live runs.
 import http from 'node:http';
-import { test, expect, checkAllowConsoleErrors, liveFetch, fetchLiveEntry } from '../harness.js';
+import { test, expect, checkAllowConsoleErrors, defaultNow, liveFetch, fetchLiveEntry } from '../harness.js';
 
 const HARNESS_PAGE = {
   file: 'harness.spec.js',
@@ -202,6 +202,16 @@ test.describe('harness', { tag: '@harness' }, () => {
     expect(iso.startsWith('2026-06-15T15:00')).toBe(true);
     expect(hour).toBe(15);
     expect(zone).toBe('UTC');
+  });
+
+  // Live data is dated today. On the recorded clock it lies weeks in the future, so
+  // every chart range filters it out and picking a range changes nothing.
+  test('the default clock is the recording in fixture mode and the wall clock in live mode', () => {
+    const wallClock = Date.parse('2030-01-02T03:04:05Z');
+    expect(defaultNow(true, wallClock)).toBe('2030-01-02T03:04:05.000Z');
+    const recorded = defaultNow(false, wallClock);
+    expect(recorded).not.toBe(defaultNow(true, wallClock));
+    expect(defaultNow(false, wallClock + 86400000)).toBe(recorded);
   });
 
   // The --live response cache (liveFetch): one real fetch per key per process, so a
