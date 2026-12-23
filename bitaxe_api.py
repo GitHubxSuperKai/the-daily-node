@@ -487,6 +487,7 @@ class BitaxeAPIHandler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/html; charset=utf-8')
                 self.send_header('Content-Length', str(len(page)))
+                self._no_framing()
                 self.end_headers()
                 self.wfile.write(page)
                 return
@@ -499,6 +500,7 @@ class BitaxeAPIHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header('Content-Type', 'text/html; charset=utf-8')
             self.send_header('Content-Length', str(len(dashboard)))
+            self._no_framing()
             self.end_headers()
             self.wfile.write(dashboard)
             return
@@ -730,6 +732,12 @@ class BitaxeAPIHandler(BaseHTTPRequestHandler):
         self._cors()
         self.end_headers()
         self.wfile.write(body)
+
+    def _no_framing(self):
+        # No site may frame the pages: a hidden frame could trick a click into changing the
+        # setup. It must be a header, because browsers ignore frame-ancestors in a <meta> CSP.
+        # The pages' own <meta> CSP still applies next to this one.
+        self.send_header('Content-Security-Policy', "frame-ancestors 'none'")
 
     def _cors(self):
         origin = getattr(self, '_matched_origin', '')

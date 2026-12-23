@@ -80,6 +80,27 @@ class SetupEndpointTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body, {'bitaxe_ips': [], 'configured': True})
 
+    def test_html_pages_refuse_framing(self):
+        """Both pages, on every path that serves them, say no site may frame them."""
+        cases = [
+            (False, '/', b'setup page'),
+            (False, '/index.html', b'setup page'),
+            (True, '/setup', b'setup page'),
+            (True, '/setup.html', b'setup page'),
+            (True, '/', b'dashboard page'),
+            (True, '/index.html', b'dashboard page'),
+        ]
+        handler = bitaxe_api.BitaxeAPIHandler
+        with unittest.mock.patch.object(handler, '_setup_page', b'setup page'), \
+                unittest.mock.patch.object(handler, '_dashboard', b'dashboard page'):
+            for configured, path, page in cases:
+                with self.subTest(configured=configured, path=path), \
+                        unittest.mock.patch.object(bitaxe_api, 'CONFIGURED', configured), \
+                        urllib.request.urlopen(f'http://127.0.0.1:{self.port}{path}', timeout=2) as resp:
+                    self.assertEqual(resp.read(), page)
+                    self.assertEqual(resp.headers.get_all('Content-Security-Policy'),
+                                     ["frame-ancestors 'none'"])
+
 
 class SaveConfigAtomicTest(unittest.TestCase):
     """save_config used to open the live file with 'w', which truncates it before a byte
