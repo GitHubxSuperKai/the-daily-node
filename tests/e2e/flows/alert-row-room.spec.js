@@ -23,9 +23,10 @@ test('a long On This Day entry leaves room for an alert row @fixtures-only', asy
   }, ONLY_MINER_OFFLINE);
   await page.goto('/');
   const alerts = page.getByRole('region', { name: 'Alerts' });
+  // Wait until the entry is cut: before the weather loads there is room for all of it, and
+  // the row checks would prove nothing. The date follows the recorded fixtures, so a
+  // refresh onto a date with a short entry (or none) fails here.
+  await expect.poll(() => page.locator('[data-fit-lines]').evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
   await expect(alerts.getByText('Miner offline', { exact: true })).toBeVisible();
   await expect(alerts.getByText('192.0.2.12', { exact: true })).toBeVisible();
-  // The entry really was cut, or the checks above prove nothing. The date follows the
-  // recorded fixtures, so a refresh onto a date with a short entry (or none) fails here.
-  expect(await page.locator('[data-fit-lines]').evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
 });
