@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Settings intervals hint read "Reload page to apply." Intervals already applied on Save, so it now reads "Applied on Save."
 - Saving Settings with a news feed turned on or off now refetches the news at once. Before, a Save that changed only the feed list fetched nothing: the new list applied at the next news fetch (the news interval, 5 minutes by default; a refresh when the tab comes back after 30 s hidden or the network returns; or a Save that also changed the news interval) or a reload, so a feed just switched off kept showing until then.
 
+### Security
+
+- `bitaxe_api.py` now sends `Content-Security-Policy: frame-ancestors 'none'` with the dashboard and the setup page, so no other page can show them in a frame and trick a click into changing the setup. If you embed the dashboard in another page on purpose (a home-automation panel, for example), that embed stops working. The GitHub Pages build is served by GitHub and does not get this header.
+
 ### Changed
 
 - The meta-tag CSPs of the dashboard and the setup page no longer carry `frame-ancestors`. Browsers ignore that directive in a `<meta>` (it works only as an HTTP header), so it protected nothing and Chromium logged a console error on every load. The smoke build now fails if it comes back to the dashboard's CSP.
