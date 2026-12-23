@@ -372,6 +372,31 @@ describe('Sidebar', () => {
     expect(container.querySelector('[data-pool-list]')).toBeNull();
     expect(screen.queryByText(/^Mining Pools · /)).toBeNull();
   });
+
+  it('cuts On This Day to one line only while an alert is listed', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 17, 12) });
+    try {
+      const now = Date.now();
+      const base = {
+        clock: { timeHM: '14:00', timeSec: ':00', dayStr: 'Tuesday' }, weather: { data: null }, prefs: {},
+        sys: [], onDismissAlert: () => {}, now,
+      };
+      const lines = props => {
+        const { unmount } = render(<ThemeCtx.Provider value={LIGHT}><Sidebar {...base} alertPrefs={ON} {...props} /></ThemeCtx.Provider>);
+        const clamp = screen.getByText(/^Satoshi writes he worked/).style.WebkitLineClamp;
+        unmount();
+        return String(clamp);
+      };
+      const at = ts => [{ id: 'a', type: 'fee', message: 'Fee spike: 64 sat/vB', ts }];
+      expect(lines({ alerts: at(now - 5 * MIN) })).toBe('1');
+      expect(lines({ alerts: [] })).toBe('3');
+      // Not listed, so no room is needed: over 24 hours old, or every alert switched off.
+      expect(lines({ alerts: at(now - 25 * 60 * MIN) })).toBe('3');
+      expect(lines({ alerts: at(now - 5 * MIN), alertPrefs: OFF })).toBe('3');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('useAlerts history', () => {

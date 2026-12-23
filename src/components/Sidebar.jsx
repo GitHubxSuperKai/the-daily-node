@@ -7,7 +7,7 @@ import Num from './Num';
 import StatusDot from './StatusDot';
 import { OnThisDay } from './OnThisDay';
 import Weather from './Weather';
-import { AlertsPanel } from './AlertsPanel';
+import { AlertsPanel, listedAlerts } from './AlertsPanel';
 
 export function Sidebar({ clock, weather, prefs, sys, alerts, alertPrefs, onDismissAlert, now = Date.now() }) {
   const T = useT();
@@ -40,8 +40,9 @@ export function Sidebar({ clock, weather, prefs, sys, alerts, alertPrefs, onDism
         </div>
       </div>
       <Rule dash />
-      {/* On This Day */}
-      <OnThisDay />
+      {/* On This Day. One line while an alert is listed: a longer entry can leave the
+          Alerts panel no room to show a row. */}
+      <OnThisDay maxLines={listedAlerts(alerts, alertPrefs, now).length > 0 ? 1 : 3} />
       <Rule dash />
       {/* Weather */}
       <Weather weather={weather} prefs={prefs} />

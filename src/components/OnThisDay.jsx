@@ -230,7 +230,8 @@ export function getOnThisDay(date) {
   return BTC_HISTORY.find(e => e.mo === mo && e.d === d) || null;
 }
 
-export function OnThisDay() {
+// maxLines: the text clamps there. The sidebar passes 1 while it needs the room for alerts.
+export function OnThisDay({ maxLines = 3 }) {
   const T = useT();
   const entry = getOnThisDay(new Date());
   if (!entry) return null;
@@ -256,7 +257,7 @@ export function OnThisDay() {
           lineHeight: 1.5,
           color: T.ink2,
           display: '-webkit-box',
-          WebkitLineClamp: 3,
+          WebkitLineClamp: maxLines,
           WebkitBoxOrient: 'vertical',
           overflow: 'hidden',
         }}>
