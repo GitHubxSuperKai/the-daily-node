@@ -332,6 +332,11 @@ def fetch_miner(ip):
         req = urllib.request.Request(url, headers={'User-Agent': 'DailyNode/1.0'})
         with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as resp:
             data = json.loads(resp.read().decode())
+            # A reply that is not a JSON object has no miner fields, so it counts as offline.
+            # Sent on as online, null would read as down in some of the dashboard and up in
+            # the rest.
+            if not isinstance(data, dict):
+                raise ValueError('reply is not a JSON object')
             return {'ip': ip, 'online': True, 'data': data}
     except Exception as e:
         if isinstance(e, urllib.error.HTTPError):
