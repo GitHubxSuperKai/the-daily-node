@@ -157,5 +157,24 @@ class FetchMinerHTTPErrorTests(unittest.TestCase):
         self.assertTrue(err.fp.closed)
 
 
+class FetchMinerReplyShapeTests(unittest.TestCase):
+    def fetch(self, body):
+        with unittest.mock.patch.object(bitaxe_api.urllib.request, 'urlopen', return_value=io.BytesIO(body)):
+            return bitaxe_api.fetch_miner('192.0.2.1')
+
+    def test_a_reply_that_is_not_a_json_object_is_reported_offline(self):
+        for body in (b'null', b'0', b'false', b'""', b'[]', b'[{}]', b'"up"'):
+            with self.subTest(body=body):
+                result = self.fetch(body)
+                self.assertEqual((result['ip'], result['online']), ('192.0.2.1', False))
+                self.assertIn('not a JSON object', result['error'])
+                self.assertNotIn('data', result)
+
+    def test_a_json_object_is_reported_online_with_its_data(self):
+        self.assertEqual(self.fetch(b'{"hashRate": 500}'),
+                         {'ip': '192.0.2.1', 'online': True, 'data': {'hashRate': 500}})
+        self.assertEqual(self.fetch(b'{}'), {'ip': '192.0.2.1', 'online': True, 'data': {}})
+
+
 if __name__ == '__main__':
     unittest.main()
