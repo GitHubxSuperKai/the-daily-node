@@ -45,7 +45,7 @@ const LIVE = process.env.VERIFY_MODE === 'live';
 // minutes after they were recorded, so recorded timestamps (the mempool tip, news
 // dates, the weather hours) read as recent. With --live: today, because live data is
 // dated today and the chart ranges drop points dated after the clock. The synthetic
-// backends (history, /api/rss) keep their recorded dates, so they read as old there.
+// /api/rss stories keep their fixed dates, so they read as old there.
 // A flow that needs a particular time of day sets `now` itself.
 const RECORDED_AT = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'fixtures', 'recorded-at.json'), 'utf8'),

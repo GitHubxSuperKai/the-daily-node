@@ -10,7 +10,9 @@
 // Each test loads /__harness, a fixture page with no CSP, so the app's CSP cannot
 // block the probes before they reach the router. These tests are tagged @harness and
 // are excluded from --live runs.
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { test, expect, checkAllowConsoleErrors, defaultNow, liveFetch, fetchLiveEntry } from '../harness.js';
 
 const HARNESS_PAGE = {
@@ -204,14 +206,15 @@ test.describe('harness', { tag: '@harness' }, () => {
     expect(zone).toBe('UTC');
   });
 
-  // Live data is dated today. On the recorded clock it lies weeks in the future, so
-  // every chart range filters it out and picking a range changes nothing.
+  // Live data is dated today. Once the recording is over 30 days old, its clock leaves
+  // no live candle inside the 1H to 30D ranges, so switching between them changes nothing.
   test('the default clock is the recording in fixture mode and the wall clock in live mode', () => {
     const wallClock = Date.parse('2030-01-02T03:04:05Z');
     expect(defaultNow(true, wallClock)).toBe('2030-01-02T03:04:05.000Z');
-    const recorded = defaultNow(false, wallClock);
-    expect(recorded).not.toBe(defaultNow(true, wallClock));
-    expect(defaultNow(false, wallClock + 86400000)).toBe(recorded);
+    const { recordedAt } = JSON.parse(
+      fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'recorded-at.json'), 'utf8'),
+    );
+    expect(Date.parse(defaultNow(false, wallClock)) - Date.parse(recordedAt)).toBe(5 * 60 * 1000);
   });
 
   // The --live response cache (liveFetch): one real fetch per key per process, so a
