@@ -52,13 +52,6 @@ export function fmtSince(ts, now, timeFormat) {
   return `${MONTHS[d.getMonth()]} ${d.getDate()} ${time}`;
 }
 
-// The alerts the panel lists: fired in the last 24 hours, newest first; none while every
-// alert is switched off.
-export function listedAlerts(alerts, alertPrefs, now) {
-  if (!Object.values(alertPrefs || {}).some(a => a?.enabled)) return [];
-  return (alerts || []).filter(a => now - a.ts < DAY_MS).sort((a, b) => b.ts - a.ts);
-}
-
 // The desktop sidebar's list of alerts fired in the last 24 hours, newest first. Fills the
 // space the rail has left and shows as many rows as fit. Each row has a dismiss × that
 // shows on hover (or keyboard focus).
@@ -73,7 +66,9 @@ export function AlertsPanel({ alerts, alertPrefs, onDismiss, now, timeFormat }) 
   const refocusAt = React.useRef(null);
 
   const anyEnabled = Object.values(alertPrefs || {}).some(a => a?.enabled);
-  const recent = listedAlerts(alerts, alertPrefs, now);
+  const recent = anyEnabled
+    ? (alerts || []).filter(a => now - a.ts < DAY_MS).sort((a, b) => b.ts - a.ts)
+    : [];
   const fit = useFitRows(ref, recent.length);
   const newCount = recent.filter(a => now - a.ts < NEW_MS).length;
 

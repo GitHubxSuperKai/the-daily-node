@@ -65,3 +65,33 @@ export function useFitRows(ref, count) {
   });
   return fit;
 }
+
+// The most lines (`max` down to 1) the `[data-fit-lines]` text inside `railRef` can clamp
+// to while the rail's `[data-alerts]` region still has room for one row; `max` with no row
+// to show. Tries each clamp on the element and puts the old one back, so the answer does
+// not depend on the current clamp and can't flip between two values. Runs on every render
+// (the sidebar renders each second), which picks up a new alert, new weather and a late
+// web font.
+export function useFitLines(railRef, max) {
+  const [lines, setLines] = React.useState(max);
+  React.useLayoutEffect(() => {
+    const rail = railRef.current;
+    const text = rail && rail.querySelector('[data-fit-lines]');
+    const region = rail && rail.querySelector('[data-alerts]');
+    const row = region && region.querySelector('[data-fit-row]');
+    let next = max;
+    if (text && row) {
+      const before = text.style.WebkitLineClamp;
+      for (; next > 1; next--) {
+        text.style.WebkitLineClamp = String(next);
+        const regionRect = region.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        const headerPx = rowRect.top - regionRect.top;
+        if (fitRowCount({ regionPx: regionRect.height, headerPx, rowPx: rowRect.height, count: 1 }) === 1) break;
+      }
+      text.style.WebkitLineClamp = before;
+    }
+    setLines(next);
+  });
+  return lines;
+}

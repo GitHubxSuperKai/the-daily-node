@@ -373,26 +373,37 @@ describe('Sidebar', () => {
     expect(screen.queryByText(/^Mining Pools · /)).toBeNull();
   });
 
-  it('cuts On This Day to one line only while an alert is listed', () => {
+  it('gives On This Day the most lines that leave room for one alert row', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 17, 12) });
     try {
       const now = Date.now();
-      const base = {
-        clock: { timeHM: '14:00', timeSec: ':00', dayStr: 'Tuesday' }, weather: { data: null }, prefs: {},
-        sys: [], onDismissAlert: () => {}, now,
-      };
-      const lines = props => {
-        const { unmount } = render(<ThemeCtx.Provider value={LIGHT}><Sidebar {...base} alertPrefs={ON} {...props} /></ThemeCtx.Provider>);
-        const clamp = screen.getByText(/^Satoshi writes he worked/).style.WebkitLineClamp;
+      const entry = () => screen.getByText(/^Satoshi writes he worked/);
+      // A rail with `spare` px for the entry's 20px lines plus the Alerts panel, which
+      // needs a 20px header and a 40px row.
+      const lines = (spare, alerts) => {
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+          if (this.matches('[data-alerts]')) return { top: 0, height: spare - 20 * Number(entry().style.WebkitLineClamp) };
+          if (this.matches('[data-fit-row]')) return { top: 20, height: 40 };
+          return { top: 0, height: 0 };
+        });
+        const { unmount } = render(
+          <ThemeCtx.Provider value={LIGHT}>
+            <Sidebar
+              clock={{ timeHM: '14:00', timeSec: ':00', dayStr: 'Tuesday' }} weather={{ data: null }} prefs={{}}
+              sys={[]} alerts={alerts} alertPrefs={ON} onDismissAlert={() => {}} now={now}
+            />
+          </ThemeCtx.Provider>,
+        );
+        const clamp = Number(entry().style.WebkitLineClamp);
         unmount();
-        return String(clamp);
+        return clamp;
       };
-      const at = ts => [{ id: 'a', type: 'fee', message: 'Fee spike: 64 sat/vB', ts }];
-      expect(lines({ alerts: at(now - 5 * MIN) })).toBe('1');
-      expect(lines({ alerts: [] })).toBe('3');
-      // Not listed, so no room is needed: over 24 hours old, or every alert switched off.
-      expect(lines({ alerts: at(now - 25 * 60 * MIN) })).toBe('3');
-      expect(lines({ alerts: at(now - 5 * MIN), alertPrefs: OFF })).toBe('3');
+      const fired = [{ id: 'a', type: 'fee', message: 'Fee spike: 64 sat/vB', ts: now - 5 * MIN }];
+      expect(lines(120, fired)).toBe(3);
+      expect(lines(119, fired)).toBe(2);
+      expect(lines(99, fired)).toBe(1);
+      expect(lines(79, fired)).toBe(1); // no room even then
+      expect(lines(79, [])).toBe(3); // no row to make room for
     } finally {
       vi.useRealTimers();
     }

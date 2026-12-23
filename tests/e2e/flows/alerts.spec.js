@@ -14,8 +14,9 @@
 //      The panel shows as many rows as the rail has room for (useFitRows), and keeps the
 //      first one laid out but hidden (visibility: hidden) when none fits. The fixed
 //      clock's date has a three-line On This Day entry, which leaves no room for a row
-//      with these fixtures, so the row shows only because the sidebar cuts that entry
-//      to one line while an alert is listed.
+//      with these fixtures and the fallback fonts (the harness stubs the web fonts,
+//      which take less room), so the row shows only because the sidebar cuts that
+//      entry to fewer lines (useFitLines).
 import { test, expect } from '../harness.js';
 
 // v2 prefs (src/utils/v2prefs.js, key dn.prefs.v2), merged over the defaults on load:

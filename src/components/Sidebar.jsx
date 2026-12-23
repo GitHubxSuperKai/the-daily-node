@@ -1,18 +1,22 @@
 import React from 'react';
 import { useT } from '../theme';
 import { u } from '../utils/scale.js';
+import { useFitLines } from '../utils/fitRows.js';
 import Rule from './Rule';
 import Kicker from './Kicker';
 import Num from './Num';
 import StatusDot from './StatusDot';
 import { OnThisDay } from './OnThisDay';
 import Weather from './Weather';
-import { AlertsPanel, listedAlerts } from './AlertsPanel';
+import { AlertsPanel } from './AlertsPanel';
 
 export function Sidebar({ clock, weather, prefs, sys, alerts, alertPrefs, onDismissAlert, now = Date.now() }) {
   const T = useT();
+  const ref = React.useRef(null);
+  const onThisDayLines = useFitLines(ref, 3);
   return (
     <div
+      ref={ref}
       style={{
         borderRight: `1px solid ${T.rule2}`,
         paddingRight: u(22),
@@ -40,9 +44,8 @@ export function Sidebar({ clock, weather, prefs, sys, alerts, alertPrefs, onDism
         </div>
       </div>
       <Rule dash />
-      {/* On This Day. One line while an alert is listed: a longer entry can leave the
-          Alerts panel no room to show a row. */}
-      <OnThisDay maxLines={listedAlerts(alerts, alertPrefs, now).length > 0 ? 1 : 3} />
+      {/* On This Day. A long entry could leave the Alerts panel no room to show a row. */}
+      <OnThisDay maxLines={onThisDayLines} />
       <Rule dash />
       {/* Weather */}
       <Weather weather={weather} prefs={prefs} />

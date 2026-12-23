@@ -230,7 +230,7 @@ export function getOnThisDay(date) {
   return BTC_HISTORY.find(e => e.mo === mo && e.d === d) || null;
 }
 
-// maxLines: the text clamps there. The sidebar passes 1 while it needs the room for alerts.
+// maxLines: the text clamps there. The sidebar passes fewer when an alert needs the room.
 export function OnThisDay({ maxLines = 3 }) {
   const T = useT();
   const entry = getOnThisDay(new Date());
@@ -251,7 +251,7 @@ export function OnThisDay({ maxLines = 3 }) {
         }}>
           {MONTHS[entry.mo - 1]} {entry.d}, {entry.y}
         </div>
-        <div style={{
+        <div data-fit-lines style={{
           fontFamily: T.body,
           fontSize: u(13),
           lineHeight: 1.5,
