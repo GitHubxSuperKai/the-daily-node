@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A "Miner offline" alert named the miner by its raw IP address. It now uses the name the desktop miner list shows for an offline miner, such as "rig-12".
+- A miner that answered with valid JSON that is not an object, such as `null`, was reported online with nothing to show: it read as offline in the miner list but raised no alert and showed "online" in Settings. The server now reports it offline.
 - `/api/rss` took a feed that the upstream cut off partway for a complete one, served it, and cached it over the last good copy. A response shorter than its `Content-Length` now counts as a failed fetch, so the last good copy keeps being served.
 - The Field Report's "setup guide" link pointed at a README section that does not exist, so it opened the top of the repository page. It now opens the "Run it" section.
 - On the desktop sidebar, a long On This Day entry could leave the Alerts panel no room, so a fired alert showed only in the count ("1 in 24h · 1 new") with no row. While an alert is listed, the entry now takes the most lines, up to three, that leave room for one alert row, and never fewer than one.
