@@ -18,6 +18,11 @@ const ONLY_MINER_OFFLINE = {
   alerts: { fee: { enabled: false }, blockTime: { enabled: false } },
 };
 
+// The entry must be at least two lines long to have one to give up. The default clock
+// follows the recorded fixtures, so a refresh could land on a date with a shorter entry,
+// or none.
+test.use({ now: '2026-11-17T04:08:00Z' });
+
 test('the On This Day entry gives up room for an alert row @fixtures-only', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop');
   await page.addInitScript(prefs => {
@@ -41,8 +46,6 @@ test('the On This Day entry gives up room for an alert row @fixtures-only', asyn
     const halfLine = parseFloat(getComputedStyle(text).lineHeight) / 2;
     region.style.marginTop = `${spare + halfLine}px`;
   }, await entry.elementHandle());
-  // A one-line entry has nothing to give up: if a fixture refresh lands on such a date
-  // (or one with no entry), this fails rather than pass without testing anything.
   await expect.poll(() => entry.evaluate(el => el.clientHeight)).toBeLessThan(before);
   await expectRow();
 });
