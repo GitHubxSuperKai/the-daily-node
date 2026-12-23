@@ -316,8 +316,13 @@ def _fetch_feed(target):
                 break
             chunks.append(chunk)
             size += len(chunk)
+        # read1() returns b'' on an early close instead of raising, and leaves in
+        # resp.length the Content-Length bytes still owed (None without the header).
+        missing = resp.length
     if size >= RSS_SIZE_LIMIT:
         raise ValueError('upstream response too large')
+    if missing:
+        raise ValueError('upstream response truncated')
     return b''.join(chunks)
 
 
