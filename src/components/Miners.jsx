@@ -114,7 +114,7 @@ function Miners({ bitaxe, chain }) {
               Run a BitAxe on your local network to see live hashrate,
               power, and temperature stats here. See the{' '}
               <a
-                href="https://github.com/GitHubxSuperKai/the-daily-node#bitaxe-setup"
+                href="https://github.com/GitHubxSuperKai/the-daily-node#run-it"
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ color: T.orange, textDecoration: 'none' }}
