@@ -74,6 +74,7 @@ export function useFitRows(ref, count) {
 // web font.
 export function useFitLines(railRef, max) {
   const [lines, setLines] = React.useState(max);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: must run every render; `next` never depends on `lines`, so it settles
   React.useLayoutEffect(() => {
     const rail = railRef.current;
     const text = rail && rail.querySelector('[data-fit-lines]');

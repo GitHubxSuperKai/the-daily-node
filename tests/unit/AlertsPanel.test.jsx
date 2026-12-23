@@ -380,30 +380,35 @@ describe('Sidebar', () => {
       const entry = () => screen.getByText(/^Satoshi writes he worked/);
       // A rail with `spare` px for the entry's 20px lines plus the Alerts panel, which
       // needs a 20px header and a 40px row.
+      let view = null;
       const lines = (spare, alerts) => {
         vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
           if (this.matches('[data-alerts]')) return { top: 0, height: spare - 20 * Number(entry().style.WebkitLineClamp) };
           if (this.matches('[data-fit-row]')) return { top: 20, height: 40 };
           return { top: 0, height: 0 };
         });
-        const { unmount } = render(
+        const ui = (
           <ThemeCtx.Provider value={LIGHT}>
             <Sidebar
               clock={{ timeHM: '14:00', timeSec: ':00', dayStr: 'Tuesday' }} weather={{ data: null }} prefs={{}}
               sys={[]} alerts={alerts} alertPrefs={ON} onDismissAlert={() => {}} now={now}
             />
-          </ThemeCtx.Provider>,
+          </ThemeCtx.Provider>
         );
-        const clamp = Number(entry().style.WebkitLineClamp);
-        unmount();
-        return clamp;
+        // One mounted sidebar throughout, as on the page: the entry must shrink and grow back.
+        if (view) view.rerender(ui);
+        else view = render(ui);
+        return Number(entry().style.WebkitLineClamp);
       };
       const fired = [{ id: 'a', type: 'fee', message: 'Fee spike: 64 sat/vB', ts: now - 5 * MIN }];
+      expect(lines(79, [])).toBe(3); // no row to make room for
       expect(lines(120, fired)).toBe(3);
       expect(lines(119, fired)).toBe(2);
       expect(lines(99, fired)).toBe(1);
       expect(lines(79, fired)).toBe(1); // no room even then
-      expect(lines(79, [])).toBe(3); // no row to make room for
+      expect(lines(120, fired)).toBe(3); // room again, alert still listed
+      expect(lines(99, fired)).toBe(1);
+      expect(lines(99, [])).toBe(3);
     } finally {
       vi.useRealTimers();
     }
