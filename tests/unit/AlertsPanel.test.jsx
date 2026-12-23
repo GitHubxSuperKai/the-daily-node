@@ -441,6 +441,16 @@ describe('useAlerts history', () => {
     expect(JSON.parse(localStorage.getItem(HISTORY_KEY)).map(a => a.type)).toEqual(['minerOffline']);
   });
 
+  it('names offline miners as the fleet list does, not by raw address', () => {
+    const { result, rerender } = renderHook(({ t }) => useAlerts(t, prefs), { initialProps: { t: quiet } });
+    rerender({ t: { ...quiet, miners: [
+      { ip: '192.0.2.11', online: true, data: { hostname: 'up' } },
+      { ip: '192.0.2.12', online: false },
+      { ip: '192.0.2.13', online: false },
+    ] } });
+    expect(result.current.history.map(a => a.message)).toEqual(['Miner offline: rig-12, rig-13']);
+  });
+
   it('loads saved alerts from the last 24 hours, dropping older and malformed ones', () => {
     const now = Date.now();
     localStorage.setItem(HISTORY_KEY, JSON.stringify([

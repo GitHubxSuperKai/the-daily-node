@@ -10,8 +10,11 @@
 import { test, expect } from '../harness.js';
 
 // A rig's name, as MinerRow prints it. Not an exact match: an online rig on old
-// firmware carries an "UPDATE" badge inside the same element (miner-3 does).
-const rigName = (page, name) => page.getByText(name);
+// firmware carries an "UPDATE" badge inside the same element (miner-3 does). Scoped to
+// the fleet's grid, found by its Watts column header: the miner-offline alert names the
+// offline rig the same way, in the Alerts panel and in a toast.
+const fleet = page => page.getByText('Watts', { exact: true }).locator('xpath=..');
+const rigName = (page, name) => fleet(page).getByText(name);
 
 // The rig's name cell. MinerRow's cells are flat children of one CSS grid with no row
 // element around them, so a row's stat cells are the seven divs that follow its name

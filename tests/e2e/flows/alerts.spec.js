@@ -1,7 +1,7 @@
 // FLOW: On desktop, with only the miner-offline alert switched on, open the dashboard
 //       while the synthetic fleet has one miner offline.
 // EXPECT: The sidebar's Alerts panel counts one new alert ("1 in 24h · 1 new") and
-//         lists it as "Miner offline", naming the offline miner's address, 192.0.2.12.
+//         lists it as "Miner offline", naming the offline miner as the fleet list does, "rig-12".
 // WHY: useAlerts fires the miner-offline alert once the offline count crosses its
 //      threshold (checkMinerOfflineThreshold: more than 0), and AlertsPanel is where a
 //      fired alert stays listed. The count comes from the synthetic
@@ -42,5 +42,5 @@ test('a crossed miner-offline threshold lists its alert @fixtures-only', async (
   // the 16px header plus one 31.5px row. So a panel that laid rows out and never
   // displayed them would still pass here.
   await expect(alerts.getByText('Miner offline', { exact: true })).toHaveCount(1);
-  await expect(alerts.getByText('192.0.2.12', { exact: true })).toHaveCount(1);
+  await expect(alerts.getByText('rig-12', { exact: true })).toHaveCount(1);
 });

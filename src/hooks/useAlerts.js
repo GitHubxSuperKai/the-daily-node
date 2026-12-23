@@ -1,5 +1,6 @@
 import React from 'react';
 import { checkFeeThreshold, checkBlockTimeThreshold, checkMinerOfflineThreshold, checkPriceThreshold } from '../utils/alertThresholds.js';
+import { getMinerName } from '../components/MinerRow.jsx';
 
 // Fired alerts stay listed for a day (the desktop sidebar's Alerts section) and survive a
 // reload: they are kept in localStorage, with dismissed ones removed.
@@ -156,7 +157,7 @@ function useAlerts(triggers, prefs) {
     if (!alertPrefs.minerOffline?.enabled || !Array.isArray(miners)) return;
     const offline = miners.filter(m => !m.online);
     if (checkMinerOfflineThreshold(offline.length)) {
-      fire('minerOffline', `Miner offline: ${offline.map(m => m.ip).join(', ')}`);
+      fire('minerOffline', `Miner offline: ${offline.map(getMinerName).join(', ')}`);
     }
   }, [miners, alertPrefs.minerOffline, fire]);
 
