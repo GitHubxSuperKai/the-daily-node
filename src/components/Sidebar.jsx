@@ -1,6 +1,7 @@
 import React from 'react';
 import { useT } from '../theme';
 import { u } from '../utils/scale.js';
+import { useFitLines } from '../utils/fitRows.js';
 import Rule from './Rule';
 import Kicker from './Kicker';
 import Num from './Num';
@@ -11,8 +12,11 @@ import { AlertsPanel } from './AlertsPanel';
 
 export function Sidebar({ clock, weather, prefs, sys, alerts, alertPrefs, onDismissAlert, now = Date.now() }) {
   const T = useT();
+  const ref = React.useRef(null);
+  const onThisDayLines = useFitLines(ref, 3);
   return (
     <div
+      ref={ref}
       style={{
         borderRight: `1px solid ${T.rule2}`,
         paddingRight: u(22),
@@ -40,8 +44,8 @@ export function Sidebar({ clock, weather, prefs, sys, alerts, alertPrefs, onDism
         </div>
       </div>
       <Rule dash />
-      {/* On This Day */}
-      <OnThisDay />
+      {/* On This Day. A long entry could leave the Alerts panel no room to show a row. */}
+      <OnThisDay maxLines={onThisDayLines} />
       <Rule dash />
       {/* Weather */}
       <Weather weather={weather} prefs={prefs} />

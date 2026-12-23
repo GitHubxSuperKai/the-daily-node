@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import React from 'react';
 
 import { describe, it, expect } from 'vitest';
@@ -41,6 +42,15 @@ describe('Miners', () => {
     wrap({ miners: [], lastOk: 1 });
     expect(screen.getByText('No miners configured')).toBeDefined();
     expect(screen.getByText(/setup guide/i)).toBeDefined();
+  });
+
+  it('links the setup guide to a heading the README has', () => {
+    wrap({ miners: [], lastOk: 1 });
+    const { hash } = new URL(screen.getByRole('link', { name: /setup guide/i }).href);
+    // GitHub's anchor for a plain heading: lower case, spaces to hyphens.
+    const anchors = [...fs.readFileSync('README.md', 'utf8').matchAll(/^#+ (.+?)\r?$/gm)]
+      .map(m => `#${m[1].toLowerCase().replace(/ /g, '-')}`);
+    expect(anchors).toContain(hash);
   });
 
   it('reads pending, not "none configured", before /api/miners has answered', () => {

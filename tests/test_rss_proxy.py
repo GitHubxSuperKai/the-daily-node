@@ -33,6 +33,8 @@ class _StubUpstream(BaseHTTPRequestHandler):
     status = 200
     location = None
     trickle = False
+    # Bytes promised in Content-Length but never sent, before the connection closes.
+    missing = 0
     hits = 0
     # Headers of the last GET, as the upstream actually received them.
     received_headers = None
@@ -71,7 +73,7 @@ class _StubUpstream(BaseHTTPRequestHandler):
         if self.location:
             self.send_header('Location', self.location)
         self.send_header('Content-Type', 'application/rss+xml')
-        self.send_header('Content-Length', str(len(self.body)))
+        self.send_header('Content-Length', str(len(self.body) + self.missing))
         self.end_headers()
         self.wfile.write(self.body)
 
@@ -110,6 +112,7 @@ class RssProxyTestBase(unittest.TestCase):
         _StubUpstream.status = 200
         _StubUpstream.location = None
         _StubUpstream.trickle = False
+        _StubUpstream.missing = 0
         _StubUpstream.hits = 0
         _StubUpstream.received_headers = None
         _StubUpstream.gate = None
@@ -292,6 +295,19 @@ class UpstreamFailureTest(RssProxyTestBase):
             self.assertLess(time.monotonic() - started, 3)
         finally:
             bitaxe_api.RSS_FETCH_DEADLINE = saved
+
+    def test_truncated_body_rejected(self):
+        _StubUpstream.missing = 1
+        self._assert_502()
+
+    def test_truncated_refetch_keeps_the_good_copy(self):
+        self._get('/api/rss?feed=stub')
+        self._expire_cache()
+        _StubUpstream.body = FEED_XML[:20]
+        _StubUpstream.missing = len(FEED_XML) - 20
+        status, headers, got = self._get('/api/rss?feed=stub')
+        self.assertEqual((status, got), (200, FEED_XML))
+        self.assertEqual(headers['X-Feed-Stale'], '1')
 
     def test_oversized_body_rejected(self):
         _StubUpstream.body = b'x' * bitaxe_api.RSS_SIZE_LIMIT
