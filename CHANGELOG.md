@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-23
+
 ### Fixed
 
 - A "Miner offline" alert named the miner by its raw IP address. It now uses the name the desktop miner list shows for an offline miner, such as "rig-12".
@@ -27,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - `bitaxe_api.py` now sends `Content-Security-Policy: frame-ancestors 'none'` with the dashboard and the setup page, so no other page can show them in a frame and trick a click into changing the setup. If you embed the dashboard in another page on purpose (a home-automation panel, for example), that embed stops working. The GitHub Pages build is served by GitHub and does not get this header.
+- `cross-spawn` 7.0.6 → 7.1.2 clears GHSA-ghv9-86vm-4v8m (critical: command injection on Windows when spawning batch files). It is a transitive dev dependency of `eslint`, used only at lint time, and is never in the bundle or the runtime image.
+- `semver` 6.3.1 → 6.3.2 clears GHSA-rfgr-cjwv-66j6 (medium: regular-expression denial of service in range parsing). It is a transitive dev dependency of `eslint-plugin-react-hooks`, through `@babel/core`, with the same lint-only reach.
+- `minimatch` 10.2.5 → 11.0.11 clears GHSA-g3hv-75wg-m249 (medium: denial of service on a crafted `**` pattern). It is a transitive dev dependency of `eslint`, with the same lint-only reach.
+- The same `minimatch` bump also clears GHSA-3924-r96c-gp9w (low: a `__proto__` key in the options can poison its shared matcher cache). Only versions 11.0.6 to 11.0.9 are affected, so 1.8.1 was not; `main` carried 11.0.8 and 11.0.9 for a while between the two releases.
 
 ### Changed
 
@@ -344,6 +350,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Issue templates and PR template for structured triage.
 
 [Unreleased]: https://github.com/GitHubxSuperKai/the-daily-node/compare/v1.8.1...HEAD
+[1.9.0]: https://github.com/GitHubxSuperKai/the-daily-node/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/GitHubxSuperKai/the-daily-node/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/GitHubxSuperKai/the-daily-node/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/GitHubxSuperKai/the-daily-node/compare/v1.7.0...v1.7.1
