@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A "Miner offline" alert named the miner by its raw IP address. It now uses the name the desktop miner list shows for an offline miner, such as "rig-12".
-- A miner that answered with valid JSON that is not an object, such as `null`, was reported online, so it raised no offline alert and showed "online" in Settings. For `null`, the miner list showed it as offline all the same. The server now reports it offline.
+- A miner that answered with valid JSON that is not an object, such as `null`, was reported online, so it raised no offline alert and showed "online" in Settings. For `null`, the desktop miner list showed it as unreachable all the same. The server now reports it offline.
 - `/api/rss` took a feed that the upstream cut off partway for a complete one, served it, and cached it over the last good copy. A response shorter than its `Content-Length` now counts as a failed fetch, so the last good copy keeps being served.
 - The Field Report's "setup guide" link pointed at a README section that does not exist, so it opened the top of the repository page. It now opens the "Run it" section.
 - On the desktop sidebar, a long On This Day entry could leave the Alerts panel no room, so a fired alert showed only in the count ("1 in 24h · 1 new") with no row. While an alert is listed, the entry now takes the most lines, up to three, that leave room for one alert row, and never fewer than one.
@@ -39,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The meta-tag CSPs of the dashboard and the setup page no longer carry `frame-ancestors`. Browsers ignore that directive in a `<meta>` (it works only as an HTTP header), so it protected nothing and Chromium logged a console error on every load. The smoke build now fails if it comes back to the dashboard's CSP.
 - The leftovers from the old concat build are gone. Lint, the test setup and the page no longer declare the shared globals that build used (`React`, the hooks, `u`, `useT`, `_svgUid` and the rest), so a file that uses a name without importing it now fails lint and the tests, instead of quietly working through a global. The one file that relied on this, `src/hooks/useViewportMode.js`, now imports React. No runtime behaviour changes.
-- `config.js`, `alertThresholds.js`, `autoTheme.js` and `ipValidation.js` no longer carry a `module.exports` block next to their ES exports. The block never ran and caused four esbuild warnings on every build, which now builds with none. The smoke test's check that `alertThresholds` is in the bundle looked for a name that only survived minification inside that dead block, so it proved nothing. It now matches a fragment of `checkPriceThreshold`, and it fails when that code is missing.
+- `config.js`, `alertThresholds.js`, `autoTheme.js` and `ipValidation.js` no longer carry a `module.exports` block next to their ES exports. The block never ran in the browser and caused four esbuild warnings on every build, which now builds with none. The smoke test's check that `alertThresholds` is in the bundle looked for a name that only survived minification inside that dead block, so it proved nothing. It now matches a fragment of `checkPriceThreshold`, and it fails when that code is missing.
 
 ## [1.8.1] — 2026-10-31
 
