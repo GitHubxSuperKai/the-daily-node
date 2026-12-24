@@ -41,13 +41,20 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const SRC_DIR = path.join(REPO_ROOT, 'src');
 const LIVE = process.env.VERIFY_MODE === 'live';
 
-// The default clock: 5 minutes after the public fixtures were recorded, so recorded
-// timestamps (the mempool tip, news dates, the weather hours) read as recent. A flow
-// that needs a particular time of day sets `now` itself.
+// The default clock, chosen by defaultNow() so it matches the data. On fixtures: 5
+// minutes after they were recorded, so recorded timestamps (the mempool tip, news
+// dates, the weather hours) read as recent. With --live: today, because live data is
+// dated today and the chart ranges drop points dated after the clock. The synthetic
+// /api/rss stories keep their fixed dates, so they read as old there.
+// A flow that needs a particular time of day sets `now` itself.
 const RECORDED_AT = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'fixtures', 'recorded-at.json'), 'utf8'),
 ).recordedAt;
-const DEFAULT_NOW = new Date(Date.parse(RECORDED_AT) + 5 * 60 * 1000).toISOString();
+// Exported for harness.spec.js.
+export function defaultNow(live, wallClock) {
+  return new Date(live ? wallClock : Date.parse(RECORDED_AT) + 5 * 60 * 1000).toISOString();
+}
+const DEFAULT_NOW = defaultNow(LIVE, Date.now());
 
 // 1x1 transparent PNG.
 const BLANK_PNG = Buffer.from(

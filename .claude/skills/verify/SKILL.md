@@ -41,6 +41,7 @@ Editing or deleting an existing rubric file, or adding a `playwright.config.*`, 
 ## `--live`
 
 - Hits the real public APIs. Miners, firmware, setup and history stay synthetic.
+- Runs on today's clock, not the fixtures' recorded one, so live chart data falls inside its range.
 - Skips `@fixtures-only` and `@harness` tests, so it does not check the rss2json fallback.
 - Wait 1-2 minutes between live runs: keyless APIs (CoinGecko) rate-limit, and the response cache is per worker process.
 - The wrapper fails a live run whose `test-results/verify/summary.json` has `externalRequests` at 0 (the `live: no external requests` line above), so a live `verify: pass` already means the network was reached. `externalOrigins` lists the hosts reached, which are allow-listed by construction, so it is not an independent allow-list check.
