@@ -143,6 +143,7 @@ const GROUPS = [
     key: 'repo-tooling-scripts',
     label: 'Repo Tooling Scripts (CI gates / smoke build / vendor check / capture utilities)',
     files: [
+      'scripts/check-action-pins.cjs',
       'scripts/check-codeql-config.cjs',
       'scripts/check-dependabot-liveness.cjs',
       'scripts/check-docker-smoke.cjs',
@@ -159,7 +160,8 @@ const GROUPS = [
     context: `These are Node CommonJS scripts, not React. Ignore the React, hook,
 styling and localStorage guidance above. Most of them are CI gates on a PUBLIC
 repo: check-secrets (pre-commit and CI secrets scan), check-codeql-config,
-check-docker-smoke, check-review-paths (the guard on this very list),
+check-docker-smoke, check-action-pins, check-review-paths (the guard on this
+very list),
 smoke-build and verify-vendor. Review each gate adversarially: an input it
 silently skips, a parse it can get partially right and still exit 0, a path
 read without -z, a catch that swallows a failure into a success line, a
@@ -250,9 +252,10 @@ for correctness only.`,
   },
   {
     key: 'tests-repo-tooling',
-    label: 'Test Suite — Repo Tooling (secrets scanner, CodeQL config guard, docker smoke guard, Dockerfile healthcheck, Python runtime version, review-path guard, Dependabot liveness, verify tooling, full-repo review workflow)',
+    label: 'Test Suite — Repo Tooling (secrets scanner, CodeQL config guard, docker smoke guard, action pin check, Dockerfile healthcheck, Python runtime version, review-path guard, Dependabot liveness, verify tooling, full-repo review workflow)',
     files: [
       'tests/unit/checkSecrets.test.js',
+      'tests/unit/checkActionPins.test.js',
       'tests/unit/checkCodeqlConfig.test.js',
       'tests/unit/checkDockerSmoke.test.js',
       'tests/unit/dockerfileHealthcheck.test.js',
@@ -279,6 +282,9 @@ everything, banned literals spelled out in the file itself (they must be
 assembled at runtime so the file stays clean under its own scanner), and
 assertions pinned to a hardcoded file count that will rot on the next
 commit rather than derived from the tree.
+
+checkActionPins.test.js tests scripts/check-action-pins.cjs, which requires every
+action in every workflow to be pinned to a commit. Same frame.
 
 checkCodeqlConfig.test.js tests scripts/check-codeql-config.cjs, the guard on
 CodeQL's scope. Same frame. Its allowlists are compared with deepStrictEqual on

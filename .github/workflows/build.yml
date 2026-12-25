@@ -45,6 +45,9 @@ jobs:
       - name: Check docker.yml smoke job
         run: npm run check:docker-smoke
 
+      - name: Check every action is pinned
+        run: npm run check:action-pins
+
       - name: Build bundle
         run: npm run build
 
