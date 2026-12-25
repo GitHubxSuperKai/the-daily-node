@@ -31,12 +31,16 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 3
-    # Actions are pinned to commits, so every patch release is a bump. One pull request
-    # for all of them, which also keeps codeql-action init and analyze on one commit.
+    # Actions are pinned to commits, so every patch release is a bump: one pull request for
+    # all of them. A major version gets its own, because the workflow checks reject it until
+    # someone updates them, and that must not hold back the rest.
     groups:
       actions:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: docker
     directory: /

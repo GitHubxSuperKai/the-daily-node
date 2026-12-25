@@ -283,6 +283,8 @@ describe('the workflow one level above the job', () => {
     expect(rejects(sub(GOOD, uses, 'docker/build-push-action@v7 # v7.4.0'))).toMatch(/build-push-action/);
     expect(rejects(sub(GOOD, uses, `${ref} # v99.0.0`))).toMatch(/build-push-action/);
     expect(rejects(sub(GOOD, uses, ref))).toMatch(/build-push-action/);
+    // The form the guard compares internally, written literally.
+    expect(rejects(sub(GOOD, uses, 'docker/build-push-action#v7'))).toMatch(/build-push-action/);
   });
 
   it('accepts a patch bump, which is what Dependabot opens', () => {

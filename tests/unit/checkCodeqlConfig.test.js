@@ -314,6 +314,14 @@ describe('check-codeql-config: workflow mutations that unhook the config', () =>
       workflow: GOOD_WORKFLOW.replace(CHECKOUT, 'actions/checkout@v7 # v7.0.1'),
     },
     {
+      name: 'an action pinned to a commit with no version comment',
+      workflow: GOOD_WORKFLOW.replace(CHECKOUT, CHECKOUT.split(' # ')[0]),
+    },
+    {
+      name: 'an action written in the form this guard compares internally',
+      workflow: GOOD_WORKFLOW.replace(CHECKOUT, 'actions/checkout#v7'),
+    },
+    {
       name: 'an action moved to a new major version',
       workflow: GOOD_WORKFLOW.replace(CHECKOUT, `actions/checkout@${'a'.repeat(40)} # v99.0.0`),
     },
@@ -722,6 +730,12 @@ describe('check-codeql-config: workflow assertions must not be satisfied by pros
   // the assertion simply finds no occurrence and reports the key missing. What breaks
   // without it is the workflow that is entirely correct and merely quoted: the guard
   // rejects it, or worse, reads it as absent.
+  it('accepts a patch bump, which is what Dependabot opens', () => {
+    const workflow = GOOD_WORKFLOW.replace(CHECKOUT, `actions/checkout@${'a'.repeat(40)} # v7.99.1`);
+    expect(workflow).not.toEqual(GOOD_WORKFLOW);
+    expect(checkCodeqlConfig({ configText: GOOD_CONFIG, workflowText: workflow })).toEqual([]);
+  });
+
   const QUOTED = [
     ['config-file', '          config-file: .github/codeql/codeql-config.yml'],
     ['queries', '          queries: security-extended,security-and-quality'],

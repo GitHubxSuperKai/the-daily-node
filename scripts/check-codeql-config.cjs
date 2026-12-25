@@ -123,7 +123,12 @@ const EXPECTED_USES = [
 // the pull request author's word, which review has to cover. Shared with
 // check-docker-smoke.cjs.
 function readActionPins(workflowText) {
-  return workflowText.replace(
+  // A literal `x/y#v7` in the workflow must not pass for a pin, so it is broken first.
+  const text = workflowText.replace(
+    /^([ \t]*(?:-[ \t]+)?['"]?uses['"]?[ \t]*:[ \t]*['"]?[^\s#'"]+)#/gm,
+    '$1@#',
+  );
+  return text.replace(
     /^([ \t]*(?:-[ \t]+)?['"]?uses['"]?:[ \t]*)([\w.-]+(?:\/[\w.-]+)+)@[0-9a-f]{40}[ \t]+#[ \t]*v(\d+)(?:\.\d+)*[ \t]*$/gm,
     '$1$2#v$3',
   );
