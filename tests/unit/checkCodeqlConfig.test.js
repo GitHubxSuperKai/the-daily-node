@@ -313,6 +313,14 @@ describe('check-codeql-config: workflow mutations that unhook the config', () =>
         .replace(/^( *)category:/m, '$1upload: never\n$1category:'),
     },
     {
+      name: 'the analyze step is skipped by an if: that is its first key',
+      workflow: GOOD_WORKFLOW.replace('      - name: Perform CodeQL', '      - if: false\n        name: Perform CodeQL'),
+    },
+    {
+      name: 'the analyze step sets continue-on-error as its first key',
+      workflow: GOOD_WORKFLOW.replace('      - name: Perform CodeQL', '      - continue-on-error: true\n        name: Perform CodeQL'),
+    },
+    {
       name: 'an action is on a movable tag',
       workflow: GOOD_WORKFLOW.replace(CHECKOUT, 'actions/checkout@v7'),
     },
