@@ -62,6 +62,15 @@ const SETUP_PATH = path.join(REPO_ROOT, 'setup.html');
 const asLF = s => s.replace(/\r\n/g, '\n');
 const GOOD = asLF(fs.readFileSync(WORKFLOW_PATH, 'utf8'));
 
+// The committed `uses:` value for an action, version comment included, so these cases
+// survive a Dependabot bump. Throws rather than returning a string no replace would find.
+const usesOf = action => {
+  const m = GOOD.match(new RegExp(`uses: (${action}@[0-9a-f]{40} # v[0-9.]+)`));
+  if (!m) throw new Error(`${action} is not pinned to a commit in the workflow`);
+  return m[1];
+};
+const CHECKOUT = usesOf('actions/checkout');
+
 // Synthetic pages for the workflow-mutation cases: the marker check only asks whether
 // each marker appears, so two one-line documents are a faithful stand-in and keep 328KB
 // of real HTML out of every case. The REAL pages are asserted on separately, below,
@@ -257,12 +266,35 @@ describe('the workflow one level above the job', () => {
   // one-word escalation of the token every job here runs with, in a workflow that pushes
   // to GHCR, so it is pinned too rather than noted as out of scope.
   it('rejects a broadened permissions block', () => {
-    expect(rejects(sub(GOOD, 'permissions:\n  contents: read\n  packages: write', 'permissions: write-all')))
+    expect(rejects(sub(GOOD, 'permissions:\n  contents: read\n', 'permissions: write-all\n')))
       .toMatch(/permissions: is/);
   });
 
+  it('rejects a publish job whose permissions are widened or dropped', () => {
+    const block = '    permissions:\n      contents: read\n      packages: write\n';
+    expect(rejects(sub(GOOD, block, '    permissions: write-all\n'))).toMatch(/publish job permissions: is/);
+    expect(rejects(sub(GOOD, block, ''))).toMatch(/publish job permissions: is/);
+  });
+
+  it('rejects an action that is on a movable tag or a new major version', () => {
+    const [ref, comment] = usesOf('docker/build-push-action').split(' # ');
+    const uses = `${ref} # ${comment}`;
+    expect(rejects(sub(GOOD, uses, 'docker/build-push-action@v7'))).toMatch(/build-push-action/);
+    expect(rejects(sub(GOOD, uses, 'docker/build-push-action@v7 # v7.4.0'))).toMatch(/build-push-action/);
+    expect(rejects(sub(GOOD, uses, `${ref} # v99.0.0`))).toMatch(/build-push-action/);
+    expect(rejects(sub(GOOD, uses, ref))).toMatch(/build-push-action/);
+    // The form the guard compares internally, written literally.
+    expect(rejects(sub(GOOD, uses, 'docker/build-push-action#v7'))).toMatch(/build-push-action/);
+  });
+
+  it('accepts a patch bump, which is what Dependabot opens', () => {
+    const uses = usesOf('docker/build-push-action');
+    const bumped = `docker/build-push-action@${'a'.repeat(40)} # v7.99.1`;
+    expect(check(sub(GOOD, uses, bumped))).toEqual([]);
+  });
+
   it('rejects an added permission', () => {
-    expect(rejects(sub(GOOD, '  contents: read\n  packages: write', '  contents: read\n  packages: write\n  id-token: write')))
+    expect(rejects(sub(GOOD, 'permissions:\n  contents: read\n', 'permissions:\n  contents: read\n  packages: write\n')))
       .toMatch(/permissions: is/);
   });
 
@@ -286,12 +318,12 @@ describe('the workflow one level above the job', () => {
   // A named step's id is its NAME, so the id list never compares its action. This one was
   // green until the `uses` field was added to EXPECTED_STEPS.
   it('rejects the build step being repointed at a fork', () => {
-    expect(rejects(sub(GOOD, '        uses: docker/build-push-action@v7', '        uses: attacker/build-push-action@main')))
+    expect(rejects(sub(GOOD, `        uses: ${usesOf('docker/build-push-action')}`, '        uses: attacker/build-push-action@main')))
       .toMatch(/runs "attacker\/build-push-action@main"/);
   });
 
   it('rejects a bare step being repointed at a fork', () => {
-    expect(rejects(sub(GOOD, '      - uses: docker/setup-buildx-action@v4', '      - uses: attacker/setup-buildx@main')))
+    expect(rejects(sub(GOOD, `      - uses: ${usesOf('docker/setup-buildx-action')}`, '      - uses: attacker/setup-buildx@main')))
       .toMatch(/smoke job runs/);
   });
 });
@@ -324,7 +356,7 @@ describe('an unreadable workflow is reported, never passed over', () => {
   });
 
   it('reports a steps: value that is not a list', () => {
-    const mutated = sub(GOOD, '    steps:\n      - uses: actions/checkout@v7', '    steps: none\n    unused:\n      - uses: actions/checkout@v7');
+    const mutated = sub(GOOD, `    steps:\n      - uses: ${CHECKOUT}`, `    steps: none\n    unused:\n      - uses: ${CHECKOUT}`);
     expect(rejects(mutated)).toMatch(/has no readable steps: list/);
   });
 

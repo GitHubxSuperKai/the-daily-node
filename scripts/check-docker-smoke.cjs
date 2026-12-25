@@ -111,6 +111,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
+const { readActionPins } = require('./check-codeql-config.cjs');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKFLOW_REL = '.github/workflows/docker.yml';
@@ -135,10 +136,11 @@ const EXPECTED_TOP_LEVEL_KEYS = ['name', 'on', 'permissions', 'jobs'];
 // The token this workflow hands every job. Pinned by VALUE, not merely by the key's
 // presence in the list above: `permissions: write-all` is a one-word escalation in a
 // workflow that pushes to GHCR, and an added `id-token: write` is an OIDC credential
-// nothing here needs. The publish job is otherwise out of this guard's scope, but the
-// token it runs with is declared at the top of the file the smoke job lives in, so it
-// costs one assertion to pin rather than to write a note explaining why it is not pinned.
-const EXPECTED_PERMISSIONS = { contents: 'read', packages: 'write' };
+// nothing here needs. The publish job is otherwise out of this guard's scope, but it is the
+// one job that may write packages, so its own block is pinned too: that costs one assertion,
+// less than a note explaining why it is not pinned.
+const EXPECTED_PERMISSIONS = { contents: 'read' };
+const EXPECTED_PUBLISH_PERMISSIONS = { contents: 'read', packages: 'write' };
 
 // The trigger key sets, for the same reason and found the same way. Pinning
 // `on.pull_request.paths` alone left two siblings that neuter the trigger just as
@@ -149,7 +151,7 @@ const EXPECTED_PERMISSIONS = { contents: 'read', packages: 'write' };
 const EXPECTED_TRIGGER_KEYS = ['push', 'pull_request', 'workflow_dispatch'];
 const EXPECTED_PULL_REQUEST_KEYS = ['paths'];
 
-// The workflow's complete job list. A job added here runs with `packages: write` and is
+// The workflow's complete job list. A job added here can ask for `packages: write` and is
 // gated by nothing in this file; a job removed is a check that silently stops existing.
 const EXPECTED_JOBS = ['smoke', 'publish'];
 
@@ -211,6 +213,9 @@ const EXPECTED_PULL_REQUEST_PATHS = [
 // review. That asymmetry was invisible from this constant, which is why the field is
 // explicit rather than inferred from the id.
 //
+// Both are written as readActionPins (check-codeql-config.cjs) returns them: `<action>#v<major>`
+// for an action pinned to a full commit. A movable tag matches nothing here.
+//
 // `keys` catches the additions that disable a step without touching anything else:
 // `if: false` (a skipped step reports success), `continue-on-error: true` (a failed step
 // reports success), `shell: sh` (different errexit semantics), and the removal of `env:`
@@ -218,13 +223,13 @@ const EXPECTED_PULL_REQUEST_PATHS = [
 // everything -- the presence half passes on any page and the absence half fails, so it
 // is loud, but only by luck).
 const EXPECTED_STEPS = [
-  { id: 'uses:actions/checkout@v7', keys: ['uses'], uses: 'actions/checkout@v7' },
+  { id: 'uses:actions/checkout#v7', keys: ['uses'], uses: 'actions/checkout#v7' },
   { id: 'name:Validate compose file', keys: ['name', 'run'] },
-  { id: 'uses:docker/setup-buildx-action@v4', keys: ['uses'], uses: 'docker/setup-buildx-action@v4' },
+  { id: 'uses:docker/setup-buildx-action#v4', keys: ['uses'], uses: 'docker/setup-buildx-action#v4' },
   {
     id: 'name:Build image (amd64 only, load locally)',
     keys: ['name', 'uses', 'with'],
-    uses: 'docker/build-push-action@v7',
+    uses: 'docker/build-push-action#v7',
   },
   { id: 'name:Start container', keys: ['name', 'run'] },
   { id: 'name:Wait for server', keys: ['name', 'run'] },
@@ -864,7 +869,7 @@ function checkDockerSmoke({
 
   let doc;
   try {
-    doc = parseYaml(workflowText);
+    doc = parseYaml(readActionPins(workflowText));
   } catch (err) {
     if (err instanceof YamlShapeError) {
       return [
@@ -956,8 +961,18 @@ function checkDockerSmoke({
   if (!deepEqual(jobNames, EXPECTED_JOBS)) {
     fail(
       `${WORKFLOW_REL} declares jobs ${JSON.stringify(jobNames)}, expected exactly ${JSON.stringify(EXPECTED_JOBS)}.`,
-      '  A removed job is a check that silently stops existing; an added one runs with packages: write',
+      '  A removed job is a check that silently stops existing; an added one can ask for packages: write',
       '  and is gated by nothing here. Update EXPECTED_JOBS if the change is deliberate.',
+    );
+  }
+
+  const publishPermissions = jobs.publish ? jobs.publish.permissions : undefined;
+  if (!deepEqual(publishPermissions, EXPECTED_PUBLISH_PERMISSIONS)) {
+    fail(
+      `${WORKFLOW_REL} publish job permissions: is ${JSON.stringify(publishPermissions)},`,
+      `  expected exactly ${JSON.stringify(EXPECTED_PUBLISH_PERMISSIONS)}.`,
+      '  Without packages: write the image push fails; anything wider escalates the token of the one job',
+      '  that pushes to GHCR. Update EXPECTED_PUBLISH_PERMISSIONS if the change is deliberate.',
     );
   }
 
@@ -1031,7 +1046,8 @@ function checkDockerSmoke({
           `${WORKFLOW_REL} step ${JSON.stringify(actualIds[i])} runs ${JSON.stringify(steps[i].uses)},`,
           `  expected ${JSON.stringify(expectedUses)}.`,
           '  A repointed `uses:` runs somebody else\'s action under this step\'s name, with this job\'s',
-          '  token. If the action was deliberately bumped, update EXPECTED_STEPS too.',
+          '  token. Pin the action to a full commit with its version in a comment, and update',
+          '  EXPECTED_STEPS too if it was deliberately moved to a new major version.',
         );
       }
     }
