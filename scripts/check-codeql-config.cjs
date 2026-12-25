@@ -680,7 +680,7 @@ function checkCodeqlConfig({ configText, workflowText }) {
   // swaps the query set out from under the pinned `queries:` value.
   for (const [action, expected] of Object.entries(EXPECTED_STEP_INPUTS)) {
     const escaped = action.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-    const stepIdx = wf.search(new RegExp(`^\\s*(?:-\\s+)?uses\\s*:\\s*${escaped}\\s*(?:#.*)?$`, 'm'));
+    const stepIdx = wf.search(new RegExp(`^\\s*(?:-\\s+)?['"]?uses['"]?\\s*:\\s*${escaped}\\s*(?:#.*)?$`, 'm'));
     if (stepIdx === -1) continue;   // the uses allowlist above already reported this
     const keys = blockKeys(wf.slice(stepIdx), /^\s*with\s*:\s*$/);
     if (!deepEqual(keys, expected)) {
