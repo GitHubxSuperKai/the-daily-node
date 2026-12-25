@@ -111,6 +111,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
+const { readActionPins } = require('./check-codeql-config.cjs');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKFLOW_REL = '.github/workflows/docker.yml';
@@ -212,6 +213,9 @@ const EXPECTED_PULL_REQUEST_PATHS = [
 // review. That asymmetry was invisible from this constant, which is why the field is
 // explicit rather than inferred from the id.
 //
+// Both are written as readActionPins (check-codeql-config.cjs) returns them: `<action>#v<major>`
+// for an action pinned to a full commit. A movable tag matches nothing here.
+//
 // `keys` catches the additions that disable a step without touching anything else:
 // `if: false` (a skipped step reports success), `continue-on-error: true` (a failed step
 // reports success), `shell: sh` (different errexit semantics), and the removal of `env:`
@@ -219,13 +223,13 @@ const EXPECTED_PULL_REQUEST_PATHS = [
 // everything -- the presence half passes on any page and the absence half fails, so it
 // is loud, but only by luck).
 const EXPECTED_STEPS = [
-  { id: 'uses:actions/checkout@v7', keys: ['uses'], uses: 'actions/checkout@v7' },
+  { id: 'uses:actions/checkout#v7', keys: ['uses'], uses: 'actions/checkout#v7' },
   { id: 'name:Validate compose file', keys: ['name', 'run'] },
-  { id: 'uses:docker/setup-buildx-action@v4', keys: ['uses'], uses: 'docker/setup-buildx-action@v4' },
+  { id: 'uses:docker/setup-buildx-action#v4', keys: ['uses'], uses: 'docker/setup-buildx-action#v4' },
   {
     id: 'name:Build image (amd64 only, load locally)',
     keys: ['name', 'uses', 'with'],
-    uses: 'docker/build-push-action@v7',
+    uses: 'docker/build-push-action#v7',
   },
   { id: 'name:Start container', keys: ['name', 'run'] },
   { id: 'name:Wait for server', keys: ['name', 'run'] },
@@ -865,7 +869,7 @@ function checkDockerSmoke({
 
   let doc;
   try {
-    doc = parseYaml(workflowText);
+    doc = parseYaml(readActionPins(workflowText));
   } catch (err) {
     if (err instanceof YamlShapeError) {
       return [
@@ -1042,7 +1046,8 @@ function checkDockerSmoke({
           `${WORKFLOW_REL} step ${JSON.stringify(actualIds[i])} runs ${JSON.stringify(steps[i].uses)},`,
           `  expected ${JSON.stringify(expectedUses)}.`,
           '  A repointed `uses:` runs somebody else\'s action under this step\'s name, with this job\'s',
-          '  token. If the action was deliberately bumped, update EXPECTED_STEPS too.',
+          '  token. Pin the action to a full commit with its version in a comment, and update',
+          '  EXPECTED_STEPS too if it was deliberately moved to a new major version.',
         );
       }
     }

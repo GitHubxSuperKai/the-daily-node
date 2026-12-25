@@ -106,14 +106,28 @@ const EXPECTED_LANGUAGES = ['javascript-typescript', 'python'];
 // job named, required, green, and analysing nothing, and the guard passed. So did
 // repointing the action at a fork. Both are caught here now.
 //
-// Pinning the versions means an action bump needs an edit here. That is deliberate and
-// not merely tolerated: `@v3`/`@v4` bumps are exactly what ship-it's release step asks
-// about, so the forced edit puts a human on that decision.
+// Written as readActionPins below returns them: `<action>#v<major>`, for an action pinned
+// to a full commit with its version in the trailing comment. A major bump needs an edit
+// here. That is deliberate and not merely tolerated: `@v3`/`@v4` bumps are exactly what
+// ship-it's release step asks about, so the forced edit puts a human on that decision.
+// Patch and minor bumps pass, so Dependabot's pull requests stay green.
 const EXPECTED_USES = [
-  'actions/checkout@v7',
-  'github/codeql-action/init@v4',
-  'github/codeql-action/analyze@v4',
+  'actions/checkout#v7',
+  'github/codeql-action/init#v4',
+  'github/codeql-action/analyze#v4',
 ];
+
+// Rewrites `uses: <action>@<40-hex commit> # v7.0.1` to `uses: <action>#v7`. Everything
+// else, a movable tag (`@v7`) or a branch above all, is left as written and so matches no
+// expected value. Nothing here can check that the commit IS that version: the comment is
+// the pull request author's word, which review has to cover. Shared with
+// check-docker-smoke.cjs.
+function readActionPins(workflowText) {
+  return workflowText.replace(
+    /^([ \t]*(?:-[ \t]+)?['"]?uses['"]?:[ \t]*)([\w.-]+(?:\/[\w.-]+)+)@[0-9a-f]{40}[ \t]+#[ \t]*v(\d+)(?:\.\d+)*[ \t]*$/gm,
+    '$1$2#v$3',
+  );
+}
 // The matrix is only worth asserting if something consumes it. Hardcoding a single
 // language here while leaving the matrix listing both passed every earlier assertion
 // and silently stopped scanning Python.
@@ -161,8 +175,8 @@ const EXPECTED_TRIGGERS = [
 // alert ever reaches the security tab; `packs:` on init swaps the query set out from
 // under the pinned `queries:` value.
 const EXPECTED_STEP_INPUTS = {
-  'github/codeql-action/init@v4': ['languages', 'queries', 'config-file'],
-  'github/codeql-action/analyze@v4': ['category'],
+  'github/codeql-action/init#v4': ['languages', 'queries', 'config-file'],
+  'github/codeql-action/analyze#v4': ['category'],
 };
 
 // ── A very small, very strict YAML block parser ───────────────────────────────
@@ -516,7 +530,7 @@ function checkCodeqlConfig({ configText, workflowText }) {
   // an earlier step -- a `run: |` block whose body happens to start a line with one of
   // these keys, or a second job -- silently misdirects the assertion onto text that is
   // not the setting being guarded, while the real one is free to say anything.
-  const wf = workflowText;
+  const wf = readActionPins(workflowText);
 
   // Reads the keys of an indented block, in order. Used to pin whole `with:` and
   // `matrix:` blocks rather than spot-checking the keys somebody thought of: the four
@@ -649,7 +663,8 @@ function checkCodeqlConfig({ configText, workflowText }) {
       `${WORKFLOW_REL} runs ${JSON.stringify(uses)}, expected exactly ${JSON.stringify(EXPECTED_USES)}.`,
       '  A missing github/codeql-action/analyze step leaves the job named, required and green while',
       '  analysing nothing at all; a repointed `uses:` runs somebody else\'s action under this name.',
-      '  If an action was deliberately bumped or added, update EXPECTED_USES too.',
+      '  Pin each action to a full commit with its version in a comment (`x/y@<commit> # v7.0.1`).',
+      '  If an action was deliberately added or moved to a new major version, update EXPECTED_USES too.',
     );
   }
 
@@ -736,6 +751,7 @@ if (require.main === module) {
 // constants were exported too and nothing imported them; an export nobody reads is a
 // surface that has to keep working for no one.
 module.exports = {
+  readActionPins,
   checkCodeqlConfig,
   checkRepo,
   parseSimpleYaml,

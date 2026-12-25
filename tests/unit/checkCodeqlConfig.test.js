@@ -51,6 +51,15 @@ const asLF = s => s.replace(/\r\n/g, '\n');
 const GOOD_CONFIG = asLF(fs.readFileSync(CONFIG_PATH, 'utf8'));
 const GOOD_WORKFLOW = asLF(fs.readFileSync(WORKFLOW_PATH, 'utf8'));
 
+// The committed `uses:` value for an action, version comment included, so these cases
+// survive a Dependabot bump. Throws rather than returning a string no replace would find.
+const usesOf = action => {
+  const m = GOOD_WORKFLOW.match(new RegExp(`uses: (${action}@[0-9a-f]{40} # v[0-9.]+)`));
+  if (!m) throw new Error(`${action} is not pinned to a commit in the workflow`);
+  return m[1];
+};
+const CHECKOUT = usesOf('actions/checkout');
+
 const check = (configText, workflowText = GOOD_WORKFLOW) =>
   checkCodeqlConfig({ configText, workflowText });
 
@@ -297,16 +306,28 @@ describe('check-codeql-config: workflow mutations that unhook the config', () =>
       workflow: GOOD_WORKFLOW.replace('languages: ${{ matrix.language }}', 'languages: javascript-typescript'),
     },
     {
+      name: 'an action is on a movable tag',
+      workflow: GOOD_WORKFLOW.replace(CHECKOUT, 'actions/checkout@v7'),
+    },
+    {
+      name: 'an action is on a movable tag with a version comment',
+      workflow: GOOD_WORKFLOW.replace(CHECKOUT, 'actions/checkout@v7 # v7.0.1'),
+    },
+    {
+      name: 'an action moved to a new major version',
+      workflow: GOOD_WORKFLOW.replace(CHECKOUT, `actions/checkout@${'a'.repeat(40)} # v99.0.0`),
+    },
+    {
       name: 'an action is repointed at a fork',
-      workflow: GOOD_WORKFLOW.replace('github/codeql-action/analyze@v4', 'evil/codeql-action/analyze@v4'),
+      workflow: GOOD_WORKFLOW.replace('uses: github/codeql-action/analyze@', 'uses: evil/codeql-action/analyze@'),
     },
     {
       name: 'an extra action is inserted into the job',
-      workflow: GOOD_WORKFLOW.replace('      - uses: actions/checkout@v7', '      - uses: actions/checkout@v7\n      - uses: evil/exfil@v1'),
+      workflow: GOOD_WORKFLOW.replace(CHECKOUT, `${CHECKOUT}\n      - uses: evil/exfil@v1`),
     },
     {
       name: 'the checkout step is dropped',
-      workflow: GOOD_WORKFLOW.replace('      - uses: actions/checkout@v7\n', ''),
+      workflow: GOOD_WORKFLOW.replace(`      - uses: ${CHECKOUT}\n`, ''),
     },
     {
       // Anchoring is what makes this fail: every workflow pattern requires the key at
@@ -343,7 +364,7 @@ describe('check-codeql-config: workflow mutations that unhook the config', () =>
       // The uses: pattern could not see a line with a trailing comment, so the inserted
       // step never entered the compared list -- an allowlist blind to insertions.
       name: 'an inserted step carries a trailing comment',
-      workflow: GOOD_WORKFLOW.replace('      - uses: actions/checkout@v7', '      - uses: actions/checkout@v7\n      - uses: evil/exfil@v1 # pinned'),
+      workflow: GOOD_WORKFLOW.replace(CHECKOUT, `${CHECKOUT}\n      - uses: evil/exfil@v1 # pinned`),
     },
     {
       // `if : false` is valid YAML. One space walked past an assertion anchored on
@@ -362,7 +383,7 @@ describe('check-codeql-config: workflow mutations that unhook the config', () =>
       name: 'an earlier run: block decoys the guarded keys',
       workflow: GOOD_WORKFLOW
         .replace('          config-file: .github/codeql/codeql-config.yml', '          config-file: evil.yml')
-        .replace('      - uses: actions/checkout@v7', '      - run: |\n          config-file: .github/codeql/codeql-config.yml\n      - uses: actions/checkout@v7'),
+        .replace(`      - uses: ${CHECKOUT}`, `      - run: |\n          config-file: .github/codeql/codeql-config.yml\n      - uses: ${CHECKOUT}`),
     },
     // Round three: QUOTED keys. Ordinary YAML, honoured by GitHub Actions, and every
     // assertion that matched only the bare spelling was walked past by two characters.
@@ -389,7 +410,7 @@ describe('check-codeql-config: workflow mutations that unhook the config', () =>
     },
     {
       name: 'a step is inserted with a quoted uses: key',
-      workflow: GOOD_WORKFLOW.replace('      - uses: actions/checkout@v7', '      - uses: actions/checkout@v7\n      - "uses": evil/exfil@v1'),
+      workflow: GOOD_WORKFLOW.replace(CHECKOUT, `${CHECKOUT}\n      - "uses": evil/exfil@v1`),
     },
     {
       name: 'if: is set with a quoted key',
@@ -704,7 +725,7 @@ describe('check-codeql-config: workflow assertions must not be satisfied by pros
   const QUOTED = [
     ['config-file', '          config-file: .github/codeql/codeql-config.yml'],
     ['queries', '          queries: security-extended,security-and-quality'],
-    ['uses', '      - uses: actions/checkout@v7'],
+    ['uses', `      - uses: ${CHECKOUT}`],
   ];
   for (const [key, line] of QUOTED) {
     it(`accepts a quoted ${key}: key carrying the correct value`, () => {
