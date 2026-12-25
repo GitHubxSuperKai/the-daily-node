@@ -40,6 +40,7 @@ describe('check-action-pins', () => {
     ['a patch bump, which is what Dependabot opens', withLogin(`docker/login-action@${SHA} # v4.99.1`)],
     ['a new major version, which only the narrower guards hold back', withLogin(`docker/login-action@${SHA} # v99.0.0`)],
     ['CRLF line endings', DOCKER.replace(/\n/g, '\r\n')],
+    ['a word that only contains it', insertStep('      - name: Reuses the cache\n')],
     ['the word in a comment', insertStep('      # this job uses: nothing/special@v1\n')],
   ];
   for (const [name, text] of ACCEPTED) {
@@ -55,12 +56,15 @@ describe('check-action-pins', () => {
     ['a short commit', withLogin('docker/login-action@8aa5831 # v4.8.0')],
     ['a commit with no version comment', withLogin(`docker/login-action@${SHA}`)],
     ['a version comment without minor and patch', withLogin(`docker/login-action@${SHA} # v4`)],
+    ['text after the version', withLogin(`docker/login-action@${SHA} # v4.8.0 junk`)],
     ['another owner', withLogin(`evil/login-action@${SHA} # v4.8.0`)],
     ['an owner that only starts like an allowed one', withLogin(`docker-evil/login-action@${SHA} # v4.8.0`)],
     ['a container image', withLogin('docker://alpine:3')],
     ['the form the narrower guards compare internally', withLogin('docker/login-action#v4')],
     ['a flow-style step', insertStep('      - { uses: evil/x@v1 }\n')],
     ['a flow-style step holding a valid pin', insertStep(`      - { uses: docker/x@${SHA} } # v1.0.0\n`)],
+    ['a flow-style step ending in a valid pin', insertStep(`      - { name: x, uses: docker/x@${SHA} # v1.0.0\n`)],
+    ['a capitalised key', insertStep('      - Uses: evil/x@v1\n')],
     ['a quoted key', insertStep(`      - "uses": docker/x@${SHA} # v1.0.0\n`)],
     ['a space before the colon', insertStep(`      - uses : docker/x@${SHA} # v1.0.0\n`)],
     ['a quoted value', insertStep(`      - uses: "docker/x@${SHA}" # v1.0.0\n`)],
@@ -97,7 +101,7 @@ describe('check-action-pins: which files it reads', () => {
     put('.github/workflows/good.yml', `      - uses: actions/checkout@${SHA} # v7.0.1\n`);
     expect(checkRepo(root)).toEqual([]);
     put('.github/workflows/a.yml', '      - uses: actions/checkout@v7\n');
-    put('.github/workflows/b.yaml', '      - uses: actions/checkout@v7\n');
+    put('.github/workflows/b.YAML', '      - uses: actions/checkout@v7\n');
     put('.github/actions/local/action.yml', '    - uses: actions/checkout@v7\n');
     expect(checkRepo(root)).toHaveLength(3);
   });

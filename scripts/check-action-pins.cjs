@@ -26,7 +26,7 @@ const PINNED = new RegExp(
 function checkActionPins(file, text) {
   const problems = [];
   text.split(/\r?\n/).forEach((line, i) => {
-    if (!/\buses\b/.test(line) || /^\s*#/.test(line) || PINNED.test(line)) return;
+    if (!/\buses\b/i.test(line) || /^\s*#/.test(line) || PINNED.test(line)) return;
     problems.push(`${file}:${i + 1} is not a pinned action from an allowed owner: ${line.trim()}`);
   });
   return problems;
@@ -55,6 +55,7 @@ if (require.main === module) {
     for (const p of problems) console.error(`  ${p}`);
     console.error('  Expected: uses: owner/action@<40-hex commit> # v1.2.3');
     console.error(`  Allowed owners: ${ALLOWED_OWNERS.join(', ')}`);
+    console.error('  The word "uses" may appear only in that form or on a comment line, so reword a step name or command.');
     process.exit(1);
   }
   console.log('✓ every action is pinned to a commit and comes from an allowed owner');
