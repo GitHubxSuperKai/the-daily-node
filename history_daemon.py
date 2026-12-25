@@ -18,7 +18,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from bitaxe_api import is_host_allowed
+from bitaxe_api import is_host_allowed, open_no_redirect
 
 DEFAULT_DB     = os.path.expanduser('~/.daily-node/history.db')
 POLL_PRICE_S   = 30
@@ -126,10 +126,11 @@ def poll_purge(db_path):
 
 # ─── HTTP fetch helper ─────────────────────────────────────────
 
-def fetch_json(url, timeout=10):
+def fetch_json(url, timeout=10, follow_redirects=True):
     req = urllib.request.Request(url, headers={'User-Agent': 'daily-node/2.0'})
+    open_url = urllib.request.urlopen if follow_redirects else open_no_redirect
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with open_url(req, timeout=timeout) as r:
             return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         # It holds the upstream response open, and every caller drops it in an
@@ -194,7 +195,8 @@ def poll_miners(db_path, ips):
         try:
             for ip in ips:
                 try:
-                    raw      = fetch_json(f'http://{ip}/api/system/info', timeout=5)
+                    raw      = fetch_json(f'http://{ip}/api/system/info', timeout=5,
+                                          follow_redirects=False)
                     hashrate = float(raw.get('hashRate', 0))
                     temp     = float(raw.get('temp', 0))
                     shares   = int(raw.get('sharesAccepted', 0))

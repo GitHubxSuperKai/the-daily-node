@@ -108,7 +108,7 @@ class ServerConcurrencyTest(unittest.TestCase):
 
     def test_setup_answers_while_a_miner_fetch_is_blocked(self):
         bitaxe_api.BITAXE_IPS[:] = ['127.0.0.1']
-        with unittest.mock.patch.object(bitaxe_api.urllib.request, 'urlopen', self._hold):
+        with unittest.mock.patch.object(bitaxe_api, 'open_no_redirect', self._hold):
             t, done = self._start_blocked('/api/miners')
             status, _ = self._get('/api/setup')
             self.assertEqual(status, 200)
@@ -209,7 +209,7 @@ class ServerConcurrencyTest(unittest.TestCase):
             return Resp()
 
         bitaxe_api.BITAXE_IPS[:] = ['127.0.0.1']
-        with unittest.mock.patch.object(bitaxe_api.urllib.request, 'urlopen', slow_urlopen):
+        with unittest.mock.patch.object(bitaxe_api, 'open_no_redirect', slow_urlopen):
             status, body = self._get('/api/miners', timeout=15)
         self.assertEqual(status, 200)
         self.assertIn(b'"online": true', body)

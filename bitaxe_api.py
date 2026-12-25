@@ -34,6 +34,12 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def open_no_redirect(req, timeout):
+    """urlopen that raises HTTPError on a 3xx, for miner fetches. validate_ips limits the
+    addresses it checks to the LAN, and a followed redirect would undo that."""
+    return urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout)
+
+
 CONFIG_PATH = (
     os.environ.get('CONFIG_PATH')
     or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bitaxe_config.json')
@@ -191,6 +197,10 @@ def validate_ips(raw_ips):
         if not ip:
             continue
         try:
+            if '%' in ip:
+                # ipaddress accepts any text as an IPv6 scope id, and it would go into
+                # the miner URL as written, where an HTTP proxy may read it as a host.
+                raise ValueError('scope id')
             addr = ipaddress.ip_address(ip)
         except ValueError:
             errors.append(f'invalid IP: {ip}')
@@ -330,7 +340,7 @@ def fetch_miner(ip):
     try:
         url = f'http://{ip}/api/system/info'
         req = urllib.request.Request(url, headers={'User-Agent': 'DailyNode/1.0'})
-        with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as resp:
+        with open_no_redirect(req, timeout=FETCH_TIMEOUT) as resp:
             data = json.loads(resp.read().decode())
             # A reply that is not a JSON object has no miner fields, so it counts as offline.
             # Sent on as online, null would read as down in some of the dashboard and up in

@@ -4,9 +4,13 @@ Spins up the real BitaxeAPIHandler on a random localhost port, plus a stub
 upstream HTTP server. Exercises the security boundaries with real HTTP
 requests — no monkeypatching of internals.
 """
+import contextlib
+import io
 import json
 import socket
+import sqlite3
 import sys
+import tempfile
 import threading
 import unittest
 import unittest.mock
@@ -18,6 +22,7 @@ from pathlib import Path
 # Make bitaxe_api importable
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import bitaxe_api  # noqa: E402
+import history_daemon  # noqa: E402
 
 # serve_forever's default 0.5s poll is what shutdown() waits out, once per server.
 POLL_INTERVAL = 0.05
@@ -535,6 +540,80 @@ class RedirectTest(MempoolProxyTestBase):
             internal.server_close()
             redirecting.shutdown()
             redirecting.server_close()
+
+
+class MinerRedirectTest(unittest.TestCase):
+    """validate_ips keeps miner addresses on the LAN, but a miner's reply could redirect
+    the fetch anywhere. Neither miner fetch may follow one."""
+
+    def setUp(self):
+        self.reached = reached = []
+
+        class _Target(BaseHTTPRequestHandler):
+            def do_GET(self):
+                reached.append(self.path)
+                body = b'{"hashRate": 1}'
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.target = self._serve(_Target)
+        target_port = self.target.server_address[1]
+
+        class _RedirectingMiner(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header('Location', f'http://127.0.0.1:{target_port}/elsewhere')
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.miner = self._serve(_RedirectingMiner)
+
+    def _serve(self, handler):
+        server = HTTPServer(('127.0.0.1', 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server
+
+    @staticmethod
+    def _addr(server):
+        return f'127.0.0.1:{server.server_address[1]}'
+
+    def test_dashboard_fetch_refuses_a_redirect(self):
+        result = bitaxe_api.fetch_miner(self._addr(self.miner))
+        self.assertFalse(result['online'])
+        self.assertEqual(self.reached, [])
+
+    def test_dashboard_fetch_still_reads_a_miner(self):
+        result = bitaxe_api.fetch_miner(self._addr(self.target))
+        self.assertTrue(result['online'])
+        self.assertEqual(result['data'], {'hashRate': 1})
+
+    def test_history_fetch_refuses_a_redirect(self):
+        with self.assertRaises(urllib.error.HTTPError):
+            history_daemon.fetch_json(
+                f'http://{self._addr(self.miner)}/api/system/info', timeout=5, follow_redirects=False)
+        self.assertEqual(self.reached, [])
+
+    def test_history_poll_never_reaches_a_redirect_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = str(Path(tmp) / 'h.db')
+            conn = sqlite3.connect(db)
+            history_daemon.ensure_schema(conn)
+            conn.close()
+            with contextlib.redirect_stderr(io.StringIO()):
+                history_daemon.poll_miners(db, [self._addr(self.miner)])
+            self.assertEqual(self.reached, [])
+            history_daemon.poll_miners(db, [self._addr(self.target)])
+            self.assertEqual(self.reached, ['/api/system/info'])
 
 
 if __name__ == '__main__':
