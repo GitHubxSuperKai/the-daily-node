@@ -35,8 +35,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def open_no_redirect(req, timeout):
-    """urlopen that raises HTTPError on a 3xx. For miner addresses: validate_ips limits
-    them to the LAN, and a followed redirect would undo that."""
+    """urlopen that raises HTTPError on a 3xx, for miner fetches. validate_ips limits the
+    addresses it checks to the LAN, and a followed redirect would undo that."""
     return urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout)
 
 
@@ -199,7 +199,7 @@ def validate_ips(raw_ips):
         try:
             if '%' in ip:
                 # ipaddress accepts any text as an IPv6 scope id, and it would go into
-                # the miner URL as written.
+                # the miner URL as written, where an HTTP proxy may read it as a host.
                 raise ValueError('scope id')
             addr = ipaddress.ip_address(ip)
         except ValueError:
