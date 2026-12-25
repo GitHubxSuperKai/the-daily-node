@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The server and the history daemon no longer follow a redirect from a miner. A miner that answers with one is now shown as offline.
+- Miner addresses with an IPv6 scope ID, such as `fe80::1%eth0`, are now refused as invalid.
+
 ## [1.9.0] — 2026-12-23
 
 ### Fixed

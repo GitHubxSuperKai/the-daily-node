@@ -52,6 +52,13 @@ class ValidateIPsTests(unittest.TestCase):
         self.assertEqual(ok, [])
         self.assertEqual(len(errors), 2)
 
+    def test_rejects_ipv6_scope_ids(self):
+        # ipaddress takes any text after '%', and the address goes into a URL as written.
+        ok, errors = bitaxe_api.validate_ips(['fe80::1%eth0', '::1%@example.invalid'])
+        self.assertEqual(ok, [])
+        self.assertEqual(len(errors), 2)
+        self.assertEqual(bitaxe_api.validate_ips(['::1']), (['::1'], []))
+
     def test_strips_whitespace_and_skips_blank(self):
         ok, errors = bitaxe_api.validate_ips(['  192.168.1.10  ', '', '   '])
         self.assertEqual(ok, ['192.168.1.10'])
@@ -150,7 +157,7 @@ class FetchMinerHTTPErrorTests(unittest.TestCase):
         # An HTTPError holds the miner's response open; Python 3.14 and 3.15 warn when
         # one is left for the garbage collector.
         err = urllib.error.HTTPError('http://192.0.2.1/api/system/info', 500, 'boom', {}, io.BytesIO(b'x'))
-        with unittest.mock.patch.object(bitaxe_api.urllib.request, 'urlopen', side_effect=err):
+        with unittest.mock.patch.object(bitaxe_api, 'open_no_redirect', side_effect=err):
             result = bitaxe_api.fetch_miner('192.0.2.1')
         self.assertEqual(result['online'], False)
         self.assertIn('500', result['error'])
@@ -159,7 +166,7 @@ class FetchMinerHTTPErrorTests(unittest.TestCase):
 
 class FetchMinerReplyShapeTests(unittest.TestCase):
     def fetch(self, body):
-        with unittest.mock.patch.object(bitaxe_api.urllib.request, 'urlopen', return_value=io.BytesIO(body)):
+        with unittest.mock.patch.object(bitaxe_api, 'open_no_redirect', return_value=io.BytesIO(body)):
             return bitaxe_api.fetch_miner('192.0.2.1')
 
     def test_a_reply_that_is_not_a_json_object_is_reported_offline(self):
