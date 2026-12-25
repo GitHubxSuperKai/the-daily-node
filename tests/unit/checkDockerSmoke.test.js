@@ -257,12 +257,18 @@ describe('the workflow one level above the job', () => {
   // one-word escalation of the token every job here runs with, in a workflow that pushes
   // to GHCR, so it is pinned too rather than noted as out of scope.
   it('rejects a broadened permissions block', () => {
-    expect(rejects(sub(GOOD, 'permissions:\n  contents: read\n  packages: write', 'permissions: write-all')))
+    expect(rejects(sub(GOOD, 'permissions:\n  contents: read\n', 'permissions: write-all\n')))
       .toMatch(/permissions: is/);
   });
 
+  it('rejects a publish job whose permissions are widened or dropped', () => {
+    const block = '    permissions:\n      contents: read\n      packages: write\n';
+    expect(rejects(sub(GOOD, block, '    permissions: write-all\n'))).toMatch(/publish job permissions: is/);
+    expect(rejects(sub(GOOD, block, ''))).toMatch(/publish job permissions: is/);
+  });
+
   it('rejects an added permission', () => {
-    expect(rejects(sub(GOOD, '  contents: read\n  packages: write', '  contents: read\n  packages: write\n  id-token: write')))
+    expect(rejects(sub(GOOD, 'permissions:\n  contents: read\n', 'permissions:\n  contents: read\n  packages: write\n')))
       .toMatch(/permissions: is/);
   });
 

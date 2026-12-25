@@ -76,7 +76,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   # PR smoke test: build image for amd64, start it, verify HTTP 200 on /.
@@ -271,6 +270,10 @@ jobs:
   publish:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # Only this job pushes to GHCR, so only this job's token can write packages.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
 

@@ -135,10 +135,11 @@ const EXPECTED_TOP_LEVEL_KEYS = ['name', 'on', 'permissions', 'jobs'];
 // The token this workflow hands every job. Pinned by VALUE, not merely by the key's
 // presence in the list above: `permissions: write-all` is a one-word escalation in a
 // workflow that pushes to GHCR, and an added `id-token: write` is an OIDC credential
-// nothing here needs. The publish job is otherwise out of this guard's scope, but the
-// token it runs with is declared at the top of the file the smoke job lives in, so it
-// costs one assertion to pin rather than to write a note explaining why it is not pinned.
-const EXPECTED_PERMISSIONS = { contents: 'read', packages: 'write' };
+// nothing here needs. The publish job is otherwise out of this guard's scope, but it is the
+// one job that may write packages, so its own block is pinned too: that costs one assertion,
+// less than a note explaining why it is not pinned.
+const EXPECTED_PERMISSIONS = { contents: 'read' };
+const EXPECTED_PUBLISH_PERMISSIONS = { contents: 'read', packages: 'write' };
 
 // The trigger key sets, for the same reason and found the same way. Pinning
 // `on.pull_request.paths` alone left two siblings that neuter the trigger just as
@@ -149,7 +150,7 @@ const EXPECTED_PERMISSIONS = { contents: 'read', packages: 'write' };
 const EXPECTED_TRIGGER_KEYS = ['push', 'pull_request', 'workflow_dispatch'];
 const EXPECTED_PULL_REQUEST_KEYS = ['paths'];
 
-// The workflow's complete job list. A job added here runs with `packages: write` and is
+// The workflow's complete job list. A job added here can ask for `packages: write` and is
 // gated by nothing in this file; a job removed is a check that silently stops existing.
 const EXPECTED_JOBS = ['smoke', 'publish'];
 
@@ -956,8 +957,18 @@ function checkDockerSmoke({
   if (!deepEqual(jobNames, EXPECTED_JOBS)) {
     fail(
       `${WORKFLOW_REL} declares jobs ${JSON.stringify(jobNames)}, expected exactly ${JSON.stringify(EXPECTED_JOBS)}.`,
-      '  A removed job is a check that silently stops existing; an added one runs with packages: write',
+      '  A removed job is a check that silently stops existing; an added one can ask for packages: write',
       '  and is gated by nothing here. Update EXPECTED_JOBS if the change is deliberate.',
+    );
+  }
+
+  const publishPermissions = jobs.publish ? jobs.publish.permissions : undefined;
+  if (!deepEqual(publishPermissions, EXPECTED_PUBLISH_PERMISSIONS)) {
+    fail(
+      `${WORKFLOW_REL} publish job permissions: is ${JSON.stringify(publishPermissions)},`,
+      `  expected exactly ${JSON.stringify(EXPECTED_PUBLISH_PERMISSIONS)}.`,
+      '  Without packages: write the image push fails; anything wider escalates the token of the one job',
+      '  that pushes to GHCR. Update EXPECTED_PUBLISH_PERMISSIONS if the change is deliberate.',
     );
   }
 
