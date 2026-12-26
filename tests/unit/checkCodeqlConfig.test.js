@@ -306,6 +306,21 @@ describe('check-codeql-config: workflow mutations that unhook the config', () =>
       workflow: GOOD_WORKFLOW.replace('languages: ${{ matrix.language }}', 'languages: javascript-typescript'),
     },
     {
+      // The quoted key is legal and the allowlist reads it, so the inputs must be read too.
+      name: 'analyze gains an input behind a quoted uses: key',
+      workflow: GOOD_WORKFLOW
+        .replace('uses: github/codeql-action/analyze@', '"uses": github/codeql-action/analyze@')
+        .replace(/^( *)category:/m, '$1upload: never\n$1category:'),
+    },
+    {
+      name: 'the analyze step is skipped by an if: that is its first key',
+      workflow: GOOD_WORKFLOW.replace('      - name: Perform CodeQL', '      - if: false\n        name: Perform CodeQL'),
+    },
+    {
+      name: 'the analyze step sets continue-on-error as its first key',
+      workflow: GOOD_WORKFLOW.replace('      - name: Perform CodeQL', '      - continue-on-error: true\n        name: Perform CodeQL'),
+    },
+    {
       name: 'an action is on a movable tag',
       workflow: GOOD_WORKFLOW.replace(CHECKOUT, 'actions/checkout@v7'),
     },
@@ -724,18 +739,18 @@ describe('check-codeql-config: workflow assertions must not be satisfied by pros
     expect(check(GOOD_CONFIG, workflow)).toEqual([]);
   });
 
+  it('accepts a patch bump, which is what Dependabot opens', () => {
+    const workflow = GOOD_WORKFLOW.replace(CHECKOUT, `actions/checkout@${'a'.repeat(40)} # v7.99.1`);
+    expect(workflow).not.toEqual(GOOD_WORKFLOW);
+    expect(check(GOOD_CONFIG, workflow)).toEqual([]);
+  });
+
   // The controls that discriminate quoted-key tolerance, for the same reason the two
   // above discriminate the comment skip. The rejection cases elsewhere in this file
   // quote a key AND change its value, so they go red either way -- without tolerance
   // the assertion simply finds no occurrence and reports the key missing. What breaks
   // without it is the workflow that is entirely correct and merely quoted: the guard
   // rejects it, or worse, reads it as absent.
-  it('accepts a patch bump, which is what Dependabot opens', () => {
-    const workflow = GOOD_WORKFLOW.replace(CHECKOUT, `actions/checkout@${'a'.repeat(40)} # v7.99.1`);
-    expect(workflow).not.toEqual(GOOD_WORKFLOW);
-    expect(checkCodeqlConfig({ configText: GOOD_CONFIG, workflowText: workflow })).toEqual([]);
-  });
-
   const QUOTED = [
     ['config-file', '          config-file: .github/codeql/codeql-config.yml'],
     ['queries', '          queries: security-extended,security-and-quality'],

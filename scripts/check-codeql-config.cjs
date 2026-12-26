@@ -680,7 +680,7 @@ function checkCodeqlConfig({ configText, workflowText }) {
   // swaps the query set out from under the pinned `queries:` value.
   for (const [action, expected] of Object.entries(EXPECTED_STEP_INPUTS)) {
     const escaped = action.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-    const stepIdx = wf.search(new RegExp(`^\\s*(?:-\\s+)?uses\\s*:\\s*${escaped}\\s*(?:#.*)?$`, 'm'));
+    const stepIdx = wf.search(new RegExp(`^\\s*(?:-\\s+)?['"]?uses['"]?\\s*:\\s*${escaped}\\s*(?:#.*)?$`, 'm'));
     if (stepIdx === -1) continue;   // the uses allowlist above already reported this
     const keys = blockKeys(wf.slice(stepIdx), /^\s*with\s*:\s*$/);
     if (!deepEqual(keys, expected)) {
@@ -694,16 +694,17 @@ function checkCodeqlConfig({ configText, workflowText }) {
 
   // Both of these leave the job present and permanently green, which is worse than
   // deleting it: the check still reports, so nobody notices it stopped meaning anything.
+  // The optional `- ` is for a step whose first key it is.
   // `\s*:` because `if : false` is valid YAML and a single space walked past `if:`.
   // GitHub counts a skipped required check as satisfied, so this is a silent bypass.
-  if (/^\s*['"]?if['"]?\s*:/m.test(wf)) {
+  if (/^\s*(?:-\s+)?['"]?if['"]?\s*:/m.test(wf)) {
     problems.push(
       `${WORKFLOW_REL} gained an \`if:\` condition -- a job that skips reports success and enforces nothing.`,
     );
   }
   // Anchored as a key, not a substring: unanchored, an inline comment that merely
   // mentions the setting ("# deliberately no continue-on-error") failed the build.
-  if (/^\s*['"]?continue-on-error['"]?\s*:/m.test(wf)) {
+  if (/^\s*(?:-\s+)?['"]?continue-on-error['"]?\s*:/m.test(wf)) {
     problems.push(
       `${WORKFLOW_REL} gained continue-on-error -- the analysis could fail and the job would still report green.`,
     );
