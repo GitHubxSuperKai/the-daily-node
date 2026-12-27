@@ -142,6 +142,11 @@ const EXPECTED_TOP_LEVEL_KEYS = ['name', 'on', 'permissions', 'jobs'];
 const EXPECTED_PERMISSIONS = { contents: 'read' };
 const EXPECTED_PUBLISH_PERMISSIONS = { contents: 'read', packages: 'write' };
 
+// Pinned with them, because it decides which runs may push. A manual run publishes from
+// main only; push needs no ref check, since on.push already names main and release tags.
+const EXPECTED_PUBLISH_IF =
+  "github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')";
+
 // The trigger key sets, for the same reason and found the same way. Pinning
 // `on.pull_request.paths` alone left two siblings that neuter the trigger just as
 // completely while `paths:` still matches its pin exactly: `branches: [never-a-branch]`
@@ -973,6 +978,15 @@ function checkDockerSmoke({
       `  expected exactly ${JSON.stringify(EXPECTED_PUBLISH_PERMISSIONS)}.`,
       '  Without packages: write the image push fails; anything wider escalates the token of the one job',
       '  that pushes to GHCR. Update EXPECTED_PUBLISH_PERMISSIONS if the change is deliberate.',
+    );
+  }
+
+  const publishIf = jobs.publish ? jobs.publish.if : undefined;
+  if (publishIf !== EXPECTED_PUBLISH_IF) {
+    fail(
+      `${WORKFLOW_REL} publish job if: is ${JSON.stringify(publishIf)},`,
+      `  expected exactly ${JSON.stringify(EXPECTED_PUBLISH_IF)}.`,
+      '  It decides which runs push the public image. Update EXPECTED_PUBLISH_IF if the change is deliberate.',
     );
   }
 

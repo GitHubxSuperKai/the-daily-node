@@ -276,6 +276,12 @@ describe('the workflow one level above the job', () => {
     expect(rejects(sub(GOOD, block, ''))).toMatch(/publish job permissions: is/);
   });
 
+  it('rejects a publish job that a manual run can start from any branch', () => {
+    const line = "    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')\n";
+    expect(rejects(sub(GOOD, line, "    if: github.event_name != 'pull_request'\n"))).toMatch(/publish job if: is/);
+    expect(rejects(sub(GOOD, line, ''))).toMatch(/publish job if: is/);
+  });
+
   it('rejects an action that is on a movable tag or a new major version', () => {
     const [ref, comment] = usesOf('docker/build-push-action').split(' # ');
     const uses = `${ref} # ${comment}`;

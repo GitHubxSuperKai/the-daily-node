@@ -266,9 +266,10 @@ jobs:
         run: docker rm -f dn-smoke dn-smoke-cfg || true
 
   # main push -> :latest; tag push -> :v<version>, :<version>, :major.minor,
-  # :latest (four flavors -- see the metadata-action tags: block below)
+  # :latest (four flavors -- see the metadata-action tags: block below).
+  # A manual run publishes :latest from main; on any other ref it runs smoke alone.
   publish:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     # Only this job pushes to GHCR, so only this job's token can write packages.
     permissions:
