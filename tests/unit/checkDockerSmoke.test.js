@@ -282,6 +282,12 @@ describe('the workflow one level above the job', () => {
     expect(rejects(sub(GOOD, line, ''))).toMatch(/publish job if: is/);
   });
 
+  it('rejects a push trigger that would publish from another branch or tag', () => {
+    expect(rejects(sub(GOOD, '    branches: [main]\n', "    branches: ['**']\n"))).toMatch(/on\.push publishes from/);
+    expect(rejects(sub(GOOD, '    branches: [main]\n', ''))).toMatch(/on\.push publishes from/);
+    expect(rejects(sub(GOOD, "    tags: ['v*.*.*']\n", "    tags: ['*']\n"))).toMatch(/on\.push publishes from/);
+  });
+
   it('rejects an action that is on a movable tag or a new major version', () => {
     const [ref, comment] = usesOf('docker/build-push-action').split(' # ');
     const uses = `${ref} # ${comment}`;
