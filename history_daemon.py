@@ -131,7 +131,8 @@ def fetch_json(url, timeout=10, follow_redirects=True):
     open_url = urllib.request.urlopen if follow_redirects else open_no_redirect
     try:
         with open_url(req, timeout=timeout) as r:
-            return read_json(r)
+            # follow_redirects=False marks a miner's reply, the only kind with a size limit.
+            return json.loads(r.read().decode()) if follow_redirects else read_json(r)
     except urllib.error.HTTPError as e:
         # It holds the upstream response open, and every caller drops it in an
         # `except Exception`; Python 3.14 and 3.15 warn if it is left for the garbage

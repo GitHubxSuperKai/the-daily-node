@@ -8,6 +8,7 @@ import time
 import unittest
 import unittest.mock
 import urllib.error
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
@@ -219,6 +220,34 @@ class FetchMinerReplyShapeTests(unittest.TestCase):
         with unittest.mock.patch.object(bitaxe_api, 'open_no_redirect', return_value=reply):
             self.assertFalse(bitaxe_api.fetch_miner('192.0.2.1')['online'])
         self.assertLessEqual(reply.sent, bitaxe_api.JSON_REPLY_LIMIT + 1)
+
+    def test_a_reply_cut_short_is_an_error_even_when_it_parses(self):
+        # A real response: read(n) returns the partial body of one that ends early, where
+        # read() would raise. '{}' is valid JSON, so only the missing bytes give it away.
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header('Content-Length', self.path.strip('/'))
+                self.end_headers()
+                self.wfile.write(b'{}')
+
+            def log_message(self, *args):
+                pass
+
+        with HTTPServer(('127.0.0.1', 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True)
+            thread.start()
+            try:
+                def fetch(length):
+                    url = f'http://127.0.0.1:{server.server_port}/{length}'
+                    with bitaxe_api.open_no_redirect(url, timeout=5) as resp:
+                        return bitaxe_api.read_json(resp)
+                self.assertEqual(fetch(2), {})
+                with self.assertRaisesRegex(ValueError, 'cut short'):
+                    fetch(10)
+            finally:
+                server.shutdown()
+                thread.join()
 
 
 if __name__ == '__main__':

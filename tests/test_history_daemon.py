@@ -173,16 +173,20 @@ class TestFetchJsonHTTPError(unittest.TestCase):
 
 
 class TestFetchJsonSizeLimit(unittest.TestCase):
-    def test_a_reply_over_the_size_limit_is_refused(self):
-        openers = {True: 'history_daemon.urllib.request.urlopen', False: 'history_daemon.open_no_redirect'}
-        for follow, opener in openers.items():
-            with self.subTest(follow_redirects=follow):
-                def fetch(size):
-                    with unittest.mock.patch(opener, return_value=io.BytesIO(b'{}'.ljust(size))):
-                        return fetch_json('http://192.0.2.1/x', follow_redirects=follow)
-                self.assertEqual(fetch(JSON_REPLY_LIMIT), {})
-                with self.assertRaisesRegex(ValueError, 'too large'):
-                    fetch(JSON_REPLY_LIMIT + 1)
+    def fetch(self, opener, size, **kwargs):
+        with unittest.mock.patch(opener, return_value=io.BytesIO(b'{}'.ljust(size))):
+            return fetch_json('http://192.0.2.1/x', **kwargs)
+
+    def test_a_miner_reply_over_the_limit_is_refused(self):
+        opener = 'history_daemon.open_no_redirect'
+        self.assertEqual(self.fetch(opener, JSON_REPLY_LIMIT, follow_redirects=False), {})
+        with self.assertRaisesRegex(ValueError, 'too large'):
+            self.fetch(opener, JSON_REPLY_LIMIT + 1, follow_redirects=False)
+
+    def test_a_public_api_reply_is_not_limited(self):
+        # mempool.space's fee histogram grows with congestion; refusing it would lose the
+        # whole chain reading.
+        self.assertEqual(self.fetch('history_daemon.urllib.request.urlopen', JSON_REPLY_LIMIT + 1), {})
 
 
 if __name__ == '__main__':

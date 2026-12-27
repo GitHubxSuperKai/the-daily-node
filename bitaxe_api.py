@@ -40,16 +40,21 @@ def open_no_redirect(req, timeout):
     return urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout)
 
 
-# Most bytes read from one JSON reply: a miner's here, and every history_daemon.py fetch.
-# A miner's system/info is a few KB, so this only stops a reply that is not one.
+# Most bytes read from one miner's reply, here and in history_daemon.py. A miner's
+# system/info is a few KB, so this only stops a reply that is not one.
 JSON_REPLY_LIMIT = 256 * 1024
 
 
 def read_json(resp):
-    """Parse a JSON reply, refusing one over JSON_REPLY_LIMIT without reading the rest."""
+    """Parse a miner's JSON reply, refusing one over JSON_REPLY_LIMIT without reading the
+    rest, or one that ended before its Content-Length."""
     body = resp.read(JSON_REPLY_LIMIT + 1)
     if len(body) > JSON_REPLY_LIMIT:
         raise ValueError('reply too large')
+    # read(n) returns a partial body where read() would raise; resp.length is then the
+    # bytes still owed (None without the header, and absent on the tests' in-memory replies).
+    if getattr(resp, 'length', None):
+        raise ValueError('reply cut short')
     return json.loads(body.decode())
 
 
