@@ -96,7 +96,7 @@ If you don't have a BitAxe and just want the dashboard for price / news / chain 
 python -m http.server 3000 --bind 127.0.0.1
 ```
 
-Open `http://localhost:3000/` — the Miners card will show a friendly placeholder. No Python proxy or build step needed. (Use `python3` on Linux/macOS if `python` isn't aliased.)
+Open `http://localhost:3000/` — the Miners card will show a friendly placeholder. No Python proxy or build step needed. This serves only the machine you run it on; for other devices use Option B. (Use `python3` on Linux/macOS if `python` isn't aliased.)
 
 ## Configuration
 

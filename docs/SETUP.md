@@ -373,7 +373,9 @@ the-daily-node/
 
 To expose to LAN (e.g., to view the dashboard from your phone on the same wifi):
 
-    python bitaxe_api.py --bind 0.0.0.0 --allow-origin http://<lan-ip>:3000
+    python bitaxe_api.py --bind 0.0.0.0
+
+Then open `http://<lan-ip>:3001` on the other device.
 
 ### Origin / CORS and private-IP trust model
 
@@ -397,7 +399,7 @@ If you point the dashboard at your own mempool instance (Settings → "Self-host
 
 Authorize your node's exact base URL with `--allow-proxy` (repeatable):
 
-    python bitaxe_api.py --bind 0.0.0.0 --allow-origin http://<lan-ip>:3000 \
+    python bitaxe_api.py --bind 0.0.0.0 \
         --allow-proxy https://<node-ip>:3006
 
 Or persist it in `bitaxe_config.json`:

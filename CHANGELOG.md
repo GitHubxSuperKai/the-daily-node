@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The server and the history daemon no longer follow a redirect from a miner. The dashboard shows a miner that answers with one as offline.
 - The setup page, `--ips` and `BITAXE_IPS` now refuse a miner address with an IPv6 scope ID, such as `fe80::1%eth0`. A hand-edited config file and the history daemon's `--bitaxe-ip` are still used as written.
 
+### Changed
+
+- `npm run dev`, `npm run serve` and the documented `python -m http.server` commands now answer only on the machine that runs them. To open the dashboard from another device, run `python bitaxe_api.py --bind 0.0.0.0`.
+
 ## [1.9.0] — 2026-12-23
 
 ### Fixed
