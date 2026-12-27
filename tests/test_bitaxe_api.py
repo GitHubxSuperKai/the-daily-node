@@ -227,7 +227,7 @@ class FetchMinerReplyShapeTests(unittest.TestCase):
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 self.send_response(200)
-                self.send_header('Content-Length', self.path.strip('/'))
+                self.send_header('Content-Length', '10' if self.path == '/short' else '2')
                 self.end_headers()
                 self.wfile.write(b'{}')
 
@@ -238,13 +238,13 @@ class FetchMinerReplyShapeTests(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True)
             thread.start()
             try:
-                def fetch(length):
-                    url = f'http://127.0.0.1:{server.server_port}/{length}'
+                def fetch(path):
+                    url = f'http://127.0.0.1:{server.server_port}{path}'
                     with bitaxe_api.open_no_redirect(url, timeout=5) as resp:
                         return bitaxe_api.read_json(resp)
-                self.assertEqual(fetch(2), {})
+                self.assertEqual(fetch('/whole'), {})
                 with self.assertRaisesRegex(ValueError, 'cut short'):
-                    fetch(10)
+                    fetch('/short')
             finally:
                 server.shutdown()
                 thread.join()
