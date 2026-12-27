@@ -9,6 +9,7 @@ import unittest.mock
 import urllib.error
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+from bitaxe_api import JSON_REPLY_LIMIT
 from history_daemon import (
     ensure_schema,
     fetch_json,
@@ -169,6 +170,23 @@ class TestFetchJsonHTTPError(unittest.TestCase):
                 fetch_json('http://192.0.2.1/x')
         self.assertIs(ctx.exception, err)
         self.assertTrue(err.fp.closed)
+
+
+class TestFetchJsonSizeLimit(unittest.TestCase):
+    def fetch(self, opener, size, **kwargs):
+        with unittest.mock.patch(opener, return_value=io.BytesIO(b'{}'.ljust(size))):
+            return fetch_json('http://192.0.2.1/x', **kwargs)
+
+    def test_a_miner_reply_over_the_limit_is_refused(self):
+        opener = 'history_daemon.open_no_redirect'
+        self.assertEqual(self.fetch(opener, JSON_REPLY_LIMIT, follow_redirects=False), {})
+        with self.assertRaisesRegex(ValueError, 'too large'):
+            self.fetch(opener, JSON_REPLY_LIMIT + 1, follow_redirects=False)
+
+    def test_a_public_api_reply_is_not_limited(self):
+        # mempool.space's fee histogram grows with congestion; refusing it would lose the
+        # whole chain reading.
+        self.assertEqual(self.fetch('history_daemon.urllib.request.urlopen', JSON_REPLY_LIMIT + 1), {})
 
 
 if __name__ == '__main__':

@@ -18,7 +18,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from bitaxe_api import is_host_allowed, open_no_redirect
+from bitaxe_api import is_host_allowed, open_no_redirect, read_json
 
 DEFAULT_DB     = os.path.expanduser('~/.daily-node/history.db')
 POLL_PRICE_S   = 30
@@ -131,7 +131,8 @@ def fetch_json(url, timeout=10, follow_redirects=True):
     open_url = urllib.request.urlopen if follow_redirects else open_no_redirect
     try:
         with open_url(req, timeout=timeout) as r:
-            return json.loads(r.read().decode())
+            # follow_redirects=False marks a miner's reply, the only kind with a size limit.
+            return json.loads(r.read().decode()) if follow_redirects else read_json(r)
     except urllib.error.HTTPError as e:
         # It holds the upstream response open, and every caller drops it in an
         # `except Exception`; Python 3.14 and 3.15 warn if it is left for the garbage
