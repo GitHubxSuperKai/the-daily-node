@@ -4,7 +4,7 @@
   "description": "Single-file React dashboard: Bitcoin price, news, weather, mining stats",
   "scripts": {
     "build": "node build.js",
-    "dev": "python -m http.server 3000",
+    "dev": "python -m http.server 3000 --bind 127.0.0.1",
     "serve": "npm run build && npm run dev",
     "lint": "eslint .",
     "test": "npm run lint && npm run check:review-paths && npm run check:docker-smoke && npm run check:action-pins && npm run test:smoke && npm run test:unit && npm run test:py",

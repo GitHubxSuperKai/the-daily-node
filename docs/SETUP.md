@@ -46,7 +46,7 @@ Before getting started, ensure you have the following installed:
    ```bash
    npm run serve
    ```
-   This runs `npm run build` and then launches Python's built-in HTTP server on `http://localhost:3000`.
+   This runs `npm run build` and then launches Python's built-in HTTP server on `http://localhost:3000`, reachable from this machine only.
 
 5. **Open the dashboard:**
    Navigate to `http://localhost:3000/` in your browser.
@@ -177,10 +177,10 @@ Deployment is automated via GitHub Actions. Every push to `main` triggers `.gith
 
 ```bash
 npm run build
-python -m http.server 8080
+python -m http.server 8080 --bind 127.0.0.1
 ```
 
-Visit `http://localhost:8080/`.
+Visit `http://localhost:8080/`. This serves the whole folder, to this machine only. To open the dashboard from other devices, run `python bitaxe_api.py --bind 0.0.0.0` instead, which serves only the dashboard, its setup page and its API, on port 3001.
 
 #### Option B: nginx
 
