@@ -40,6 +40,19 @@ def open_no_redirect(req, timeout):
     return urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout)
 
 
+# Most bytes read from one JSON reply: a miner's here, and every history_daemon.py fetch.
+# A miner's system/info is a few KB, so this only stops a reply that is not one.
+JSON_REPLY_LIMIT = 256 * 1024
+
+
+def read_json(resp):
+    """Parse a JSON reply, refusing one over JSON_REPLY_LIMIT without reading the rest."""
+    body = resp.read(JSON_REPLY_LIMIT + 1)
+    if len(body) > JSON_REPLY_LIMIT:
+        raise ValueError('reply too large')
+    return json.loads(body.decode())
+
+
 CONFIG_PATH = (
     os.environ.get('CONFIG_PATH')
     or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bitaxe_config.json')
@@ -183,9 +196,14 @@ def is_private_ip(host):
     except ValueError:
         return False
 
+# Most miners validate_ips accepts. fetch_all_miners starts a thread for each one on every
+# poll. A full /24 fits.
+MAX_MINERS = 256
+
 def validate_ips(raw_ips):
     """Return (valid_ips, errors). Each input is trimmed; blanks skipped.
-    Valid = parseable IPv4/IPv6 AND private/loopback. Dedupes preserving order."""
+    Valid = parseable IPv4/IPv6 AND private/loopback. Dedupes preserving order, and stops
+    with one error at the first address past MAX_MINERS."""
     valid = []
     errors = []
     seen = set()
@@ -210,6 +228,9 @@ def validate_ips(raw_ips):
             continue
         if ip in seen:
             continue
+        if len(valid) == MAX_MINERS:
+            errors.append(f'too many miners (limit {MAX_MINERS})')
+            break
         seen.add(ip)
         valid.append(ip)
     return valid, errors
@@ -341,7 +362,7 @@ def fetch_miner(ip):
         url = f'http://{ip}/api/system/info'
         req = urllib.request.Request(url, headers={'User-Agent': 'DailyNode/1.0'})
         with open_no_redirect(req, timeout=FETCH_TIMEOUT) as resp:
-            data = json.loads(resp.read().decode())
+            data = read_json(resp)
             # A reply that is not a JSON object has no miner fields, so it counts as offline.
             # Sent on as online, null would read as down in some of the dashboard and up in
             # the rest.

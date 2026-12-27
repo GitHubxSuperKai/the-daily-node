@@ -9,6 +9,7 @@ import unittest.mock
 import urllib.error
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+from bitaxe_api import JSON_REPLY_LIMIT
 from history_daemon import (
     ensure_schema,
     fetch_json,
@@ -169,6 +170,19 @@ class TestFetchJsonHTTPError(unittest.TestCase):
                 fetch_json('http://192.0.2.1/x')
         self.assertIs(ctx.exception, err)
         self.assertTrue(err.fp.closed)
+
+
+class TestFetchJsonSizeLimit(unittest.TestCase):
+    def test_a_reply_over_the_size_limit_is_refused(self):
+        openers = {True: 'history_daemon.urllib.request.urlopen', False: 'history_daemon.open_no_redirect'}
+        for follow, opener in openers.items():
+            with self.subTest(follow_redirects=follow):
+                def fetch(size):
+                    with unittest.mock.patch(opener, return_value=io.BytesIO(b'{}'.ljust(size))):
+                        return fetch_json('http://192.0.2.1/x', follow_redirects=follow)
+                self.assertEqual(fetch(JSON_REPLY_LIMIT), {})
+                with self.assertRaisesRegex(ValueError, 'too large'):
+                    fetch(JSON_REPLY_LIMIT + 1)
 
 
 if __name__ == '__main__':

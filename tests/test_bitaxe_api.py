@@ -74,6 +74,16 @@ class ValidateIPsTests(unittest.TestCase):
         self.assertEqual(ok, [])
         self.assertEqual(len(errors), 1)
 
+    def test_accepts_up_to_the_miner_limit_and_reports_the_rest_once(self):
+        ips = [f'10.0.{n // 256}.{n % 256}' for n in range(bitaxe_api.MAX_MINERS + 2)]
+        full = ips[:bitaxe_api.MAX_MINERS]
+        self.assertEqual(bitaxe_api.validate_ips(full), (full, []))
+        # A repeat or a blank after the last allowed address is not one miner too many.
+        self.assertEqual(bitaxe_api.validate_ips(full + [full[0], ' ']), (full, []))
+        ok, errors = bitaxe_api.validate_ips(ips)
+        self.assertEqual(ok, full)
+        self.assertEqual(errors, [f'too many miners (limit {bitaxe_api.MAX_MINERS})'])
+
 
 class FetchAllMinersTests(unittest.TestCase):
     # MINERS_DEADLINE is patched down to DEADLINE unless a test passes its own. SLACK
@@ -181,6 +191,34 @@ class FetchMinerReplyShapeTests(unittest.TestCase):
         self.assertEqual(self.fetch(b'{"hashRate": 500}'),
                          {'ip': '192.0.2.1', 'online': True, 'data': {'hashRate': 500}})
         self.assertEqual(self.fetch(b'{}'), {'ip': '192.0.2.1', 'online': True, 'data': {}})
+
+    def test_a_reply_over_the_size_limit_is_reported_offline(self):
+        limit = bitaxe_api.JSON_REPLY_LIMIT
+        # Valid JSON either way, so only the size can tell the two apart.
+        self.assertTrue(self.fetch(b'{}'.ljust(limit))['online'])
+        result = self.fetch(b'{}'.ljust(limit + 1))
+        self.assertFalse(result['online'])
+        self.assertIn('too large', result['error'])
+
+    def test_an_endless_reply_is_not_read_past_the_limit(self):
+        class Endless(io.RawIOBase):
+            sent = 0
+
+            def readable(self):
+                return True
+
+            def readinto(self, b):
+                # Stops well past the limit, so an unlimited read fails here, not hangs.
+                if self.sent > 4 * bitaxe_api.JSON_REPLY_LIMIT:
+                    return 0
+                b[:] = b' ' * len(b)
+                self.sent += len(b)
+                return len(b)
+
+        reply = Endless()
+        with unittest.mock.patch.object(bitaxe_api, 'open_no_redirect', return_value=reply):
+            self.assertFalse(bitaxe_api.fetch_miner('192.0.2.1')['online'])
+        self.assertLessEqual(reply.sent, bitaxe_api.JSON_REPLY_LIMIT + 1)
 
 
 if __name__ == '__main__':
