@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The server and the history daemon now read at most 256 KB of a miner's reply. The dashboard shows a miner that sends more as offline.
+- The setup page, `--ips` and `BITAXE_IPS` now accept at most 256 miners. The setup page refuses a longer list; the other two use the first 256 and log a warning. A hand-edited config file and the history daemon's `--bitaxe-ip` have no such limit.
 - The server and the history daemon no longer follow a redirect from a miner. The dashboard shows a miner that answers with one as offline.
 - The setup page, `--ips` and `BITAXE_IPS` now refuse a miner address with an IPv6 scope ID, such as `fe80::1%eth0`. A hand-edited config file and the history daemon's `--bitaxe-ip` are still used as written.
 

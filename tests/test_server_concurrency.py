@@ -201,7 +201,7 @@ class ServerConcurrencyTest(unittest.TestCase):
             def __exit__(self, *_):
                 return False
 
-            def read(self):
+            def read(self, size=-1):
                 return b'{"hashRate": 1}'
 
         def slow_urlopen(*_args, **_kwargs):
