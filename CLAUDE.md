@@ -16,7 +16,7 @@ Life-goal framing for this project lives in the Ikigai vault at `00-PARA/1-Proje
 
 ```bash
 node build.js              # build index.html from src/
-python -m http.server 3000 # dev server (or port 3002 per launch.json)
+python -m http.server 3000 --bind 127.0.0.1 # dev server (or port 3002 per launch.json)
 npm run serve              # build + serve in one step
 npm test                   # run smoke + unit tests
 npm run test:smoke         # build smoke test only

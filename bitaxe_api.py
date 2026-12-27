@@ -4,7 +4,7 @@
 Usage:
     python bitaxe_api.py                                    # no miners by default — set BITAXE_IPS
     BITAXE_IPS=192.168.x.x,192.168.x.y python bitaxe_api.py  # set your miner IPs via env
-    python bitaxe_api.py --bind 0.0.0.0 --allow-origin http://192.168.x.x:3000
+    python bitaxe_api.py --bind 0.0.0.0                      # reachable from other devices
 
 Then open Command Center.html. The dashboard will poll http://localhost:3001/api/miners.
 """

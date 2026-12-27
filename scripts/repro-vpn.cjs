@@ -3,7 +3,7 @@
 //
 // Prereqs: `npx playwright install chromium`, and a built index.html served locally.
 //   node build.js
-//   python -m http.server 3002
+//   python -m http.server 3002 --bind 127.0.0.1
 //   node scripts/repro-vpn.cjs
 //
 // Options (env vars):

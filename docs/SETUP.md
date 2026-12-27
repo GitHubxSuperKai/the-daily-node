@@ -46,7 +46,7 @@ Before getting started, ensure you have the following installed:
    ```bash
    npm run serve
    ```
-   This runs `npm run build` and then launches Python's built-in HTTP server on `http://localhost:3000`.
+   This runs `npm run build` and then launches Python's built-in HTTP server on `http://localhost:3000`, reachable from this machine only.
 
 5. **Open the dashboard:**
    Navigate to `http://localhost:3000/` in your browser.
@@ -177,10 +177,10 @@ Deployment is automated via GitHub Actions. Every push to `main` triggers `.gith
 
 ```bash
 npm run build
-python -m http.server 8080
+python -m http.server 8080 --bind 127.0.0.1
 ```
 
-Visit `http://localhost:8080/`.
+Visit `http://localhost:8080/`. This serves the whole folder, to this machine only. To open the dashboard from other devices, run `python bitaxe_api.py --bind 0.0.0.0` instead, which serves only the dashboard, its setup page and its API, on port 3001.
 
 #### Option B: nginx
 
@@ -373,7 +373,9 @@ the-daily-node/
 
 To expose to LAN (e.g., to view the dashboard from your phone on the same wifi):
 
-    python bitaxe_api.py --bind 0.0.0.0 --allow-origin http://<lan-ip>:3000
+    python bitaxe_api.py --bind 0.0.0.0
+
+Then open `http://<lan-ip>:3001` on the other device.
 
 ### Origin / CORS and private-IP trust model
 
@@ -397,7 +399,7 @@ If you point the dashboard at your own mempool instance (Settings → "Self-host
 
 Authorize your node's exact base URL with `--allow-proxy` (repeatable):
 
-    python bitaxe_api.py --bind 0.0.0.0 --allow-origin http://<lan-ip>:3000 \
+    python bitaxe_api.py --bind 0.0.0.0 \
         --allow-proxy https://<node-ip>:3006
 
 Or persist it in `bitaxe_config.json`:
