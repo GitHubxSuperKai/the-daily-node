@@ -136,18 +136,25 @@ const EXPECTED_TOP_LEVEL_KEYS = ['name', 'on', 'permissions', 'jobs'];
 // The token this workflow hands every job. Pinned by VALUE, not merely by the key's
 // presence in the list above: `permissions: write-all` is a one-word escalation in a
 // workflow that pushes to GHCR, and an added `id-token: write` is an OIDC credential
-// nothing here needs. The publish job is otherwise out of this guard's scope, but it is the
+// nothing here needs. The publish job's steps are out of this guard's scope, but it is the
 // one job that may write packages, so its own block is pinned too: that costs one assertion,
 // less than a note explaining why it is not pinned.
 const EXPECTED_PERMISSIONS = { contents: 'read' };
 const EXPECTED_PUBLISH_PERMISSIONS = { contents: 'read', packages: 'write' };
 
+// Pinned with them, because together they decide which runs may push the image. A manual run
+// publishes from main only; a push needs no ref check here, because EXPECTED_PUSH_REFS names
+// the only branch and tags that start one.
+const EXPECTED_PUSH_REFS = { branches: ['main'], tags: ['v*.*.*'] };
+const EXPECTED_PUBLISH_IF =
+  "github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')";
+
 // The trigger key sets, for the same reason and found the same way. Pinning
 // `on.pull_request.paths` alone left two siblings that neuter the trigger just as
 // completely while `paths:` still matches its pin exactly: `branches: [never-a-branch]`
 // and `types: [labeled]` both mean the smoke job never runs on an ordinary PR push, and
-// both passed green. `push` is not decomposed here -- it gates the publish job, which is
-// outside this guard's scope -- but its presence in this list is, so it cannot be dropped.
+// both passed green. Of `push`, only the refs are pinned (EXPECTED_PUSH_REFS above); its
+// presence in this list means it cannot be dropped.
 const EXPECTED_TRIGGER_KEYS = ['push', 'pull_request', 'workflow_dispatch'];
 const EXPECTED_PULL_REQUEST_KEYS = ['paths'];
 
@@ -922,6 +929,14 @@ function checkDockerSmoke({
         '  never created reads as satisfied rather than as missing.',
       );
     }
+    const { branches, tags } = triggers.push || {};
+    if (!deepEqual({ branches, tags }, EXPECTED_PUSH_REFS)) {
+      fail(
+        `${WORKFLOW_REL} on.push publishes from ${JSON.stringify({ branches, tags })},`,
+        `  expected exactly ${JSON.stringify(EXPECTED_PUSH_REFS)}.`,
+        '  Every push that matches publishes the public image. Update EXPECTED_PUSH_REFS if deliberate.',
+      );
+    }
     // `paths:` alone was not enough. `branches:` and `types:` neuter the trigger just as
     // completely while `paths:` still matches its pin exactly -- `types: [labeled]` means
     // the job only runs when somebody adds a label, never on an ordinary push to the PR.
@@ -973,6 +988,15 @@ function checkDockerSmoke({
       `  expected exactly ${JSON.stringify(EXPECTED_PUBLISH_PERMISSIONS)}.`,
       '  Without packages: write the image push fails; anything wider escalates the token of the one job',
       '  that pushes to GHCR. Update EXPECTED_PUBLISH_PERMISSIONS if the change is deliberate.',
+    );
+  }
+
+  const publishIf = jobs.publish ? jobs.publish.if : undefined;
+  if (publishIf !== EXPECTED_PUBLISH_IF) {
+    fail(
+      `${WORKFLOW_REL} publish job if: is ${JSON.stringify(publishIf)},`,
+      `  expected exactly ${JSON.stringify(EXPECTED_PUBLISH_IF)}.`,
+      '  It decides which runs push the public image. Update EXPECTED_PUBLISH_IF if the change is deliberate.',
     );
   }
 
